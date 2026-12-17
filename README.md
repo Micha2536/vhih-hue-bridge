@@ -22,7 +22,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.1). Für das private Repository benötigst du ein freigeschaltetes GitHub-Konto.
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.1).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -78,6 +78,8 @@ Bei Bedarf sudo vor docker setzen. Der Container startet mit Docker automatisch,
 Das Verzeichnis **data/** enthält Passwörter, Hue-Konfiguration, Identität, Token und Gerätezuordnungen. Für einen vollständigen Umzug den Container stoppen, das ganze Verzeichnis privat sichern und nur am neuen Standort wiederherstellen. Der JSON-Download im Panel enthält nur den gespeicherten Gerätestand. Er ersetzt weder die Zugangsdaten noch eine Sicherung des physischen homee.
 
 Lampen, Räume, Zonen und unterstützte Sensoren werden beim Start erkannt. Das System behält bekannte Geräte- und Attribut-IDs bei, reserviert fehlende Geräte und meldet Konflikte. Das Hinzufügen neuer Geräte erfordert einen Neustart des Bridge-Prozesses. Die alten Nummernbereiche können bei hohen Hue-Nummern überlappen. Konflikte werden gemeldet statt eine bestehende ID zu überschreiben.
+
+Bitte teile bei Fehlerberichten keine Dateien aus `data/`. Prüfe vor dem Hochladen auch Screenshots und Protokolle auf Gerätenamen, Adressen und Zugangsdaten.
 
 ## Entwicklung
 

@@ -11,3 +11,8 @@ HUEBRIDGE*.json*
 NodeFile.js
 .DS_Store
 /vhih-install.sh
+
+# Auch separat kopierte Zugangsdaten und Sicherungen ausschließen
+access.json*
+identity.json*
+config.json*
