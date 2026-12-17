@@ -8,15 +8,29 @@ Eine virtuelle homee-Bridge und das Hue-Panel in einem Docker-Container. Das Pro
 
 ## Auf dem Raspberry Pi installieren
 
-1. Im [Release-Bereich](https://github.com/Micha2536/vhih-hue-bridge/releases) die Datei `vhih-install.sh` herunterladen. Bei einem privaten Repository ist ein freigeschaltetes GitHub-Konto nötig.
-2. Die Datei in das Benutzerverzeichnis des Pi kopieren und als normaler Benutzer ausführen.
+### Aus dem Projektordner installieren
+
+Wenn du das Repository geklont oder über **Code → Download ZIP** heruntergeladen und entpackt hast, öffne auf dem Pi den Ordner mit [`install.sh`](install.sh) und `compose.yaml`. Führe dort als normaler Benutzer diesen Befehl aus.
 
 ```bash
-cd ~
-bash vhih-install.sh
+bash install.sh
 ```
 
-Der Installer entpackt das Projekt nach `~/vhih-hue-bridge`, zeigt erforderliche Systemänderungen an, baut das Image und startet den Container. Für eine andere Panel-Portnummer beim ersten Start z. B. `PANEL_PORT=8090 bash vhih-install.sh` verwenden. Das Skript überschreibt keinen vorhandenen Projektordner. Nach einer abgebrochenen Einrichtung geht es mit `cd ~/vhih-hue-bridge && bash install.sh` weiter.
+Lass den vollständigen Projektordner auf dem Pi. Der Installer verwendet die Dateien darin, richtet bei Bedarf Docker ein, baut das Image und startet den Container. Für einen anderen Panel-Port kannst du beim ersten Start z. B. `PANEL_PORT=8090 bash install.sh` verwenden.
+
+Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn dein entpackter Ordner `vhih-hue-bridge-main` heißt, passe den Pfad entsprechend an.
+
+### Alternative für den Einzeldatei-Download
+
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.1). Für das private Repository benötigst du ein freigeschaltetes GitHub-Konto.
+
+Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
+
+```bash
+bash ~/vhih-install.sh
+```
+
+Die Datei entpackt das Projekt nach `~/vhih-hue-bridge` und ruft dort `install.sh` auf. Ein vorhandener Ordner bleibt unangetastet. Falls die Installation nach dem Entpacken abbricht, kannst du sie mit `cd ~/vhih-hue-bridge && bash install.sh` fortsetzen.
 
 ### Voraussetzungen
 
@@ -67,7 +81,7 @@ Lampen, Räume, Zonen und unterstützte Sensoren werden beim Start erkannt. Das 
 
 ## Entwicklung
 
-Alternativ nach dem Klonen im Projektordner `bash install.sh` ausführen. Für lokale Tests mit Node.js 24 dienen `npm ci` und `npm test`. `bash release.sh` erzeugt aus dem letzten Commit die eigenständige Installationsdatei. Die Tests simulieren Heimgeräte. Eine reale Hue- und homee-Kopplung muss zusätzlich am Zielsystem geprüft werden.
+Für lokale Tests mit Node.js 24 dienen `npm ci` und `npm test`. `bash release.sh` erzeugt aus dem letzten Commit die eigenständige Installationsdatei. Die Tests simulieren Heimgeräte. Eine reale Hue- und homee-Kopplung muss zusätzlich am Zielsystem geprüft werden.
 
 Das Projekt baut auf [homeejs von Tobias Graf](https://github.com/tobiasgraf/homeejs) auf. Unabhängiges Community-Projekt ohne Verbindung zu den Herstellern. Siehe NOTICE und LICENSE.
 
