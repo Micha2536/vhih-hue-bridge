@@ -4,6 +4,8 @@ Eine virtuelle homee-Bridge und das Hue-Panel in einem Docker-Container. Das Pro
 
 **Testversion für Neuinstallationen** auf einem separaten Linux-Gerät. Eine laufende native Installation von test22 bitte behalten. Die Docker-Installation vergibt eigene Zugangsdaten und eine neue virtuelle Identität. Der Wiedererkennungsmechanismus für eine bestehende homee-Kopplung gehört nicht zu diesem Installer.
 
+[Installation](#auf-dem-raspberry-pi-installieren) · [Anmeldung](#erster-start) · [Screenshots](#einblick-ins-panel)
+
 ## Auf dem Raspberry Pi installieren
 
 1. Im [Release-Bereich](https://github.com/Micha2536/vhih-hue-bridge/releases) die Datei `vhih-install.sh` herunterladen. Bei einem privaten Repository ist ein freigeschaltetes GitHub-Konto nötig.
@@ -30,11 +32,18 @@ cd ~/vhih-hue-bridge
 cat data/access.json
 ```
 
-Die Passwörter werden zufällig erzeugt und müssen privat bleiben.
+Die Installation erzeugt zwei zufällige Passwörter. Dein persönliches homee-Passwort bleibt außen vor. Den Inhalt von `access.json` bitte geheim halten.
+
+| Wo meldest du dich an? | Benutzer | Passwort aus `data/access.json` |
+| --- | --- | --- |
+| Hue-Panel im Browser | `admin` | Wert im Feld `admin` |
+| „homee in homee“ beim Hinzufügen der Bridge | `homee` | Wert im Feld `homee` |
+
+Bei einem normalen Container-Neustart bleiben die Zugangsdaten und die Kennung im Verzeichnis `data/` erhalten.
 
 1. Im Browser die angezeigte Adresse des Pi aufrufen, z. B. `http://raspberrypi.local:8080/`. Mit Benutzer **admin** und dem Wert von **admin** anmelden.
 2. Die private IPv4-Adresse der Hue Bridge speichern. Die runde Link-Taste auf der Bridge drücken und im Panel **Koppeln** wählen. Das direkte Koppeln erfolgt über HTTPS. Der erste akzeptierte Zertifikat-Fingerabdruck wird lokal gespeichert. Bei einem Zertifikatswechsel ist eine erneute Kopplung nötig.
-3. **Starten** wählen. Sobald die Geräteliste geladen ist, in der homee-App über „homee in homee“ die virtuelle Bridge hinzufügen. Kennung **HUEBRIDGE** oder IP des Pi, Benutzer **homee** und das Passwort **homee** aus access.json verwenden.
+3. **Starten** wählen. Sobald die Geräteliste geladen ist, in der homee-App über „homee in homee“ die virtuelle Bridge hinzufügen. Kennung **HUEBRIDGE** oder IP des Pi, Benutzer **homee** und das generierte Passwort aus dem Feld `homee` verwenden.
 4. Eine einzelne Lampe und die Rückmeldung über die Hue-App prüfen. Im Live-Log lassen sich Richtung und Attribut-ID filtern. Eine angenommene Hue-Anfrage ist keine Bestätigung der tatsächlichen Schaltstellung.
 
 Der Panel-Login verwendet HTTP Basic über HTTP. Die homee-API nutzt HTTP und WebSocket. Nur im vertrauenswürdigen, zugriffsbeschränkten Heimnetz betreiben. Der Status „homee“ zeigt einen geöffneten WebSocket. Er kann die interne Zuordnung im physischen homee nicht prüfen.
@@ -61,3 +70,25 @@ Lampen, Räume, Zonen und unterstützte Sensoren werden beim Start erkannt. Das 
 Alternativ nach dem Klonen im Projektordner `bash install.sh` ausführen. Für lokale Tests mit Node.js 24 dienen `npm ci` und `npm test`. `bash release.sh` erzeugt aus dem letzten Commit die eigenständige Installationsdatei. Die Tests simulieren Heimgeräte. Eine reale Hue- und homee-Kopplung muss zusätzlich am Zielsystem geprüft werden.
 
 Das Projekt baut auf [homeejs von Tobias Graf](https://github.com/tobiasgraf/homeejs) auf. Unabhängiges Community-Projekt ohne Verbindung zu den Herstellern. Siehe NOTICE und LICENSE.
+
+## Einblick ins Panel
+
+Die Screenshots zeigen das Panel mit Beispieldaten.
+
+### Konfiguration
+
+Hier koppelst du die Hue Bridge, startest den Dienst und siehst, ob Hue und homee verbunden sind.
+
+![Konfiguration mit Verbindungsstatus, Dienststeuerung und Geräteabfrage](docs/settings.png)
+
+### Geräte
+
+Ein Klick auf die Leselampe zeigt ihre Attribute mit ID, Wertebereich und aktuellem Wert. Die IDs gehören zur virtuellen Bridge. Die homee-Zentrale vergibt eigene lokale IDs.
+
+![Geräteübersicht mit aufgeklappten Attributen für Schalten und Dimmen](docs/devices.png)
+
+### Live-Log
+
+Die Richtung zeigt, ob eine Änderung von Hue kam oder homee einen Befehl gesendet hat. Mit dem Filter kannst du die Meldungen zu einem Gerät verfolgen.
+
+![Live-Log mit Statusänderungen, Schaltbefehl und Hue-Bestätigung](docs/events.png)
