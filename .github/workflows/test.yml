@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci --ignore-scripts && npm test
+      - run: bash tests/dependencies.sh && npm ci --ignore-scripts && npm test
       - name: Einzeldatei bauen und installieren
         run: |
           bash release.sh
