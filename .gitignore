@@ -1,0 +1,13 @@
+node_modules/
+data/
+.env*
+*.log
+*.zip
+*.pem
+*.key
+*config*.json
+*bestand*.json
+HUEBRIDGE*.json*
+NodeFile.js
+.DS_Store
+/vhih-install.sh

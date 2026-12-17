@@ -1,0 +1,21 @@
+name: vhih-hue-bridge
+services:
+  bridge:
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      PANEL_PORT: "${PANEL_PORT:-8080}"
+    volumes:
+      - ./data:/data
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"

@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {loadBase,reconcile,identity} from '../src/bridge22/bestand.mjs';
+import {connect} from '../src/bridge22/werte.mjs';
+import HomeeAPI from '../src/homeeAPI.mjs';
+import {WebSocket} from 'ws';
+import {randomBytes} from 'node:crypto';
+
+const fixture=()=>({
+  light:[{id:'sample-light',id_v1:'/lights/1',metadata:{name:'Demo'},on:{on:false},dimming:{brightness:40}}],
+  room:[],zone:[],grouped_light:[],zigbee_connectivity:[],
+  device:[{id:'button',id_v1:'/sensors/9',metadata:{name:'Test'},product_data:{product_name:'Hue Smart button'},
+    services:[{rid:'button1',rtype:'button'},{rid:'power',rtype:'device_power'}]}]
+});
+test('Stabile IDs, neue Geräte und kollidierende Nummern',async()=>{
+  const data=fixture();
+  const first=reconcile(loadBase(null),data);
+  const base=loadBase({identity,version:1,entries:first.entries});
+  data.device[0].services.reverse();
+  data.light.push({...data.light[0],id:'second',id_v1:'/lights/2'});
+  const model=reconcile(base,data);
+  assert.deepEqual(model.added,[102]);
+  const sent=[],puts=[];
+  const rt=connect(model,x=>sent.push(x),async(...args)=>puts.push(args),()=>{});
+  rt.event({id:'button1',type:'button',button:{last_event:'initial_press'}});
+  assert.equal(sent[0].attribute.id,4091);
+  await rt.command(1011,101,1);
+  assert.deepEqual(puts[0],['light','sample-light',{on:{on:true}}]);
+  data.light[0].id='changed';
+  assert.throws(()=>reconcile(base,data),/belegt/);
+  data.light=[];
+  assert.throws(()=>reconcile(base,data),/Keine bekannten/);
+});
+test('homee-Anmeldung, WebSocket und Befehle',async t=>{
+  const token=randomBytes(32).toString('hex');
+  const app=new HomeeAPI(identity,{identity:{uid:'demo',token},creds:{homee:'demo-login'}});
+  app.setNodes([{id:101}]);
+  app.server.listen(0,'127.0.0.1');
+  await once(app.server,'listening');
+  t.after(()=>app.server.close());
+  const host='127.0.0.1:'+app.server.address().port;
+  const login=pass=>fetch('http://'+host+'/access_token',{method:'POST',headers:{Authorization:'Basic '+Buffer.from('homee:'+pass).toString('base64')}});
+  assert.equal((await login('wrong')).status,401);
+  assert.equal(new URLSearchParams(await (await login('demo-login')).text()).get('access_token'),token);
+  const ws=new WebSocket('ws://'+host+'/connection?access_token='+token);
+  t.after(()=>ws.terminate());
+  await once(ws,'open');
+  ws.send('GET:nodes');
+  assert.deepEqual(JSON.parse((await once(ws,'message'))[0]),{nodes:[{id:101}]});
+  ws.send('PUT:nodes/0/attributes?IDs=1011&target_value=1');
+  assert.deepEqual((await once(app,'PUT:attributes')).slice(0,3),['1011','0','1']);
+});
+test('Panel ohne Kopplung, Login, Zugriffsschutz und Neustart',{timeout:15000},async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vhih-'));
+  let proc;
+  t.after(()=>{proc?.kill();fs.rmSync(dir,{recursive:true,force:true})});
+  async function boot(){
+    proc=spawn(process.execPath,['src/server.mjs'],{env:{...process.env,PANEL_BIND:'127.0.0.1',PANEL_PORT:'0',DATA_DIR:dir},stdio:['ignore','pipe','inherit']});
+    const line=String((await once(proc.stdout,'data'))[0]);
+    return 'http://127.0.0.1:'+Number(line.trim().split(' ').pop());
+  }
+  const url=await boot();
+  const get=name=>JSON.parse(fs.readFileSync(path.join(dir,name+'.json')));
+  const headers={authorization:'Basic '+Buffer.from('admin:'+get('access').admin).toString('base64')};
+  assert.equal((await fetch(url+'/')).status,401);
+  assert.equal((await fetch(url+'/',{headers})).status,200);
+  assert.notEqual((await fetch(url+'/data/config.json',{headers})).status,200);
+  const cfg=await (await fetch(url+'/api/config',{headers})).json();
+  assert.equal(cfg.paired,false);
+  assert(!('key' in cfg));
+  const save=(value,extra={})=>fetch(url+'/api/config',{method:'POST',headers:{...headers,'Content-Type':'application/json',...extra},body:JSON.stringify({action:'save',field:'ip',value,previous:''})});
+  assert.equal((await save('192.168.1.5')).status,403);
+  const panel={'X-Hue-Panel':'1'};
+  assert.equal((await save('127.0.0.1',panel)).status,400);
+  assert.equal((await save('192.168.1.5',panel)).status,200);
+  const saved=get('identity');
+  proc.kill();
+  await once(proc,'exit');
+  const next=await boot();
+  assert.deepEqual(get('identity'),saved);
+  assert.equal((await (await fetch(next+'/api/config',{headers})).json()).ip,'192.168.1.5');
+});

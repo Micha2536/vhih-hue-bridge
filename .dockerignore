@@ -1,0 +1,9 @@
+*
+!package*.json
+!src/
+!src/**/*.mjs
+!web/
+!web/*.html
+!web/*.js
+!web/*.css
+!web/*.svg

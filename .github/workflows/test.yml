@@ -1,0 +1,31 @@
+name: Docker-Test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts && npm test
+      - name: Einzeldatei bauen und installieren
+        run: |
+          bash release.sh
+          bash vhih-install.sh
+          cd "$HOME/vhih-hue-bridge"
+          curl -fsS http://127.0.0.1:8080/health
+          auth="admin:$(node -p "require('./data/access.json').admin")"
+          curl -fsS -u "$auth" http://127.0.0.1:8080/api/config | grep -q '"paired":false'
+          cp data/identity.json /tmp/uid-original
+          docker compose down
+          docker compose up -d --wait --wait-timeout 90
+          cmp data/identity.json /tmp/uid-original
+          docker compose down
