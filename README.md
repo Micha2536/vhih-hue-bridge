@@ -2,7 +2,7 @@
 
 Eine virtuelle homee-Bridge und das Hue-Panel in einem Docker-Container. Das Projekt verbindet eine lokale Philips Hue Bridge mit „homee in homee“. Das Panel bietet Kopplung, Einstellungen, Gerätesuche, Live-Log, Diagnose und einen Download der Gerätezuordnungen.
 
-**Testversion für Neuinstallationen** auf einem separaten Linux-Gerät. Eine laufende native Installation von test22 bitte behalten. Die Docker-Installation vergibt eigene Zugangsdaten und eine neue virtuelle Identität. Der Wiedererkennungsmechanismus für eine bestehende homee-Kopplung gehört nicht zu diesem Installer.
+**Beta für Neuinstallationen.** Beim ersten Start erzeugt die virtuelle Bridge eine eigene Kennung und neue Zugangsdaten. Füge sie anschließend in der homee-App über „homee in homee“ hinzu. Der Installer übernimmt keine bestehenden Kopplungen.
 
 [Installation](#auf-dem-raspberry-pi-installieren) · [Anmeldung](#erster-start) · [Screenshots](#einblick-ins-panel)
 
