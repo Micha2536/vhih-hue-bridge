@@ -163,7 +163,6 @@ export default class HomeeAPI extends EventEmitter {
         },
       };
 
-      // "2.41.3+46ad073c"
             ws.send(JSON.stringify(payload)
               );
           }

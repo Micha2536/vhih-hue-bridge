@@ -22,7 +22,7 @@ export default class settings {
     this.internet_access = true;
     this.local_ssl_enable =true;
     this.civil_time = new Date().toISOString().slice(0,19).replace('T',' ');
-    this.version = '2.41.3+46ad073c';
+    this.version = '2.42.3+8567dd34';
     this.uid = uid;
     this.cubes = [];
     this.extensions= {
