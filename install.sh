@@ -63,6 +63,15 @@ fi
 if command -v systemctl >/dev/null && systemctl is-active --quiet hue-service.service; then
   echo "Hinweis: hue-service.service läuft ebenfalls. Bei gleicher Kennung die gewünschte Bridge über ihre IP ansprechen."
 fi
+if [[ $file == compose.dhcp.yaml ]]; then
+  engine=$("${DOCKER[@]}" version --format '{{.Server.Version}}')
+  if [[ ! $engine =~ ^([0-9]+)\. ]] || (( BASH_REMATCH[1] < 28 )) ||
+     ! "${DOCKER[@]}" compose --env-file "$candidate" -f "$file" config -q 2>/dev/null; then
+    echo "Macvlan-DHCP im Kompatibilitätsmodus für ältere Docker-Versionen."
+    file=compose.dhcp.legacy.yaml
+    sed -i "s/^COMPOSE_FILE=.*/COMPOSE_FILE=$file/" "$candidate"
+  fi
+fi
 next=("${DOCKER[@]}" compose --env-file "$candidate" -f "$file")
 "${next[@]}" config -q
 "${next[@]}" build
@@ -72,7 +81,7 @@ if ! cmp -s .env "$candidate"; then
   mv "$candidate" .env
 fi
 "${DOCKER[@]}" compose up -d --wait --wait-timeout 120
-if [[ $file == compose.dhcp.yaml ]]; then
+if [[ $file == compose.dhcp.yaml || $file == compose.dhcp.legacy.yaml ]]; then
   address=$("${DOCKER[@]}" compose exec -T dhcp ip -4 addr show dev eth0 | awk '/inet / {split($2,a,"/");print a[1];exit}')
   [[ -n $address ]] || fail "Keine DHCP-Adresse erhalten. Bitte docker compose logs dhcp prüfen."
   echo "Bitte jetzt im Router $address für die MAC $(setting VHIH_MAC .env) reservieren (vhih-hue)."

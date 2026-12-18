@@ -1,0 +1,50 @@
+name: vhih-hue-bridge
+services:
+  dhcp:
+    build: ./dhcp
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW, NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    networks: [lan]
+    environment:
+      VHIH_MAC: "${VHIH_MAC:?MAC-Adresse fehlt}"
+    # Older Engines assign a temporary Docker address. Remove it before DHCP.
+    tmpfs:
+      - /run
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        ip link set eth0 down
+        ip -4 addr flush dev eth0
+        ip link set eth0 address "$${VHIH_MAC}"
+        ip link set eth0 up
+        touch /run/ready
+        exec udhcpc -f -i eth0 -x hostname:vhih-hue -s /lease.sh
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /run/ready && ip -4 addr show dev eth0 | grep -q 'inet '"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    logging:
+      driver: local
+      options:
+        max-size: "2m"
+        max-file: "2"
+  bridge:
+    extends:
+      file: compose.base.yaml
+      service: bridge
+    network_mode: service:dhcp
+    depends_on:
+      dhcp:
+        condition: service_healthy
+        restart: true
+networks:
+  lan:
+    driver: macvlan
+    internal: true
+    driver_opts:
+      parent: "${VHIH_PARENT:?LAN-Schnittstelle fehlt}"

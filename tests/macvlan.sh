@@ -41,6 +41,10 @@ docker compose down
 bash install.sh
 check_dhcp
 trap - ERR
+docker compose down
+bash tests/compose218.sh
+bash install.sh --macvlan auto vhihlan
+check_dhcp
 cmp data/lan.mac "$RUNNER_TEMP/lan.mac"
 for protocol in TCP UDP; do
   node -e 'const s=process.argv[1]==="TCP"?require("net").createServer().listen(7681):require("dgram").createSocket("udp4").bind(15263); s.on("listening",()=>console.log("ready"))' "$protocol" > "$RUNNER_TEMP/listener" &
