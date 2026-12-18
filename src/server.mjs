@@ -5,6 +5,9 @@ import {once} from 'node:events';
 import {init,save,read,stateFile,equal,localIp} from './storage.mjs';
 import {pair} from './pair.mjs';
 
+import {checkHomeePorts} from './ports.mjs';
+
+await checkHomeePorts();
 const {config,creds}=init();
 const port=Number(process.env.PANEL_PORT||8080);
 let child, wanted=Boolean(config.key), busy=false, seq=0, retry;

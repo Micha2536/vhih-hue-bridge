@@ -85,3 +85,19 @@ test('Panel ohne Kopplung, Login, Zugriffsschutz und Neustart',{timeout:15000},a
   assert.deepEqual(get('identity'),saved);
   assert.equal((await (await fetch(next+'/api/config',{headers})).json()).ip,'192.168.1.5');
 });
+
+test('homee-Portprüfung erkennt TCP und UDP getrennt und gibt Ports wieder frei',async()=>{
+  const {checkHomeePorts}=await import('../src/ports.mjs');
+  const tcp=(await import('node:net')).createServer();
+  const udp=(await import('node:dgram')).createSocket('udp4');
+  tcp.listen(7681,'0.0.0.0');
+  await once(tcp,'listening');
+  try { await assert.rejects(checkHomeePorts(),/TCP-Port 7681 ist belegt/); }
+  finally { tcp.close(); }
+  udp.bind(15263,'0.0.0.0');
+  await once(udp,'listening');
+  try { await assert.rejects(checkHomeePorts(),/UDP-Port 15263 ist belegt/); }
+  finally { udp.close(); }
+  await checkHomeePorts();
+  await checkHomeePorts();
+});

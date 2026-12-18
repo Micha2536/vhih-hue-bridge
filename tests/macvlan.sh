@@ -36,10 +36,22 @@ check_dhcp() {
   sudo ip netns exec vhihpeer curl --noproxy '*' -fsS --max-time 8 http://192.0.2.40:8090/health
 }
 check_dhcp
+cp data/lan.mac "$RUNNER_TEMP/lan.mac"
 docker compose down
 bash install.sh
 check_dhcp
 trap - ERR
+cmp data/lan.mac "$RUNNER_TEMP/lan.mac"
+for protocol in TCP UDP; do
+  node -e 'const s=process.argv[1]==="TCP"?require("net").createServer().listen(7681):require("dgram").createSocket("udp4").bind(15263); s.on("listening",()=>console.log("ready"))' "$protocol" > "$RUNNER_TEMP/listener" &
+  listener=$!
+  for i in {1..30}; do grep -q ready "$RUNNER_TEMP/listener" && break; sleep .1; done
+  if bash install.sh --host > "$RUNNER_TEMP/conflict" 2>&1; then exit 1; fi
+  grep -q "$protocol-Port .*belegt" "$RUNNER_TEMP/conflict"
+  check_dhcp
+  kill "$listener"
+  wait "$listener" || true
+done
 bash install.sh --host
 curl -fsS http://127.0.0.1:8090/health
 sha256sum -c "$RUNNER_TEMP/mac-check"

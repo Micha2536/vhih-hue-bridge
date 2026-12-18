@@ -40,11 +40,21 @@ file=$(setting COMPOSE_FILE "$candidate")
 file=${file:-compose.yaml}
 
 export PANEL_PORT="$port"
-if [[ $file == compose.yaml && -z $("${DOCKER[@]}" compose ps -q bridge) ]] && command -v ss >/dev/null; then
-  for p in "$port" 7681; do
-    if [[ -n $(ss -H -ltn "sport = :$p") ]]; then echo "TCP-Port $p ist belegt."; exit 1; fi
-  done
-  if [[ -n $(ss -H -lun 'sport = :15263') ]]; then echo "UDP-Port 15263 ist belegt."; exit 1; fi
+if [[ $file == compose.yaml ]]; then
+  # Only the current host-mode service can legitimately hold our ports.
+  if [[ -n $(setting COMPOSE_FILE .env) || -z $("${DOCKER[@]}" compose ps -q bridge) ]]; then
+    if ! command -v ss >/dev/null; then
+      confirm_change "Für die Portprüfung wird iproute2 installiert."
+      as_root apt-get update
+      apt_add iproute2
+    fi
+    for p in "$port" 7681; do
+      occupied=$(ss -H -ltn "sport = :$p")
+      [[ -z $occupied ]] || fail "TCP-Port $p ist auf dem Host belegt. Installation abgebrochen."
+    done
+    occupied=$(ss -H -uan 'sport = :15263')
+    [[ -z $occupied ]] || fail "UDP-Port 15263 ist auf dem Host belegt. Installation abgebrochen."
+  fi
 fi
 next=("${DOCKER[@]}" compose --env-file "$candidate" -f "$file")
 "${next[@]}" config -q
@@ -58,6 +68,7 @@ fi
 if [[ $file == compose.dhcp.yaml ]]; then
   address=$("${DOCKER[@]}" compose exec -T dhcp ip -4 addr show dev eth0 | awk '/inet / {split($2,a,"/");print a[1];exit}')
   [[ -n $address ]] || fail "Keine DHCP-Adresse erhalten. Bitte docker compose logs dhcp prüfen."
+  echo "Bitte jetzt im Router $address für die MAC $(setting VHIH_MAC .env) reservieren (vhih-hue)."
 elif [[ -z $address ]]; then
   address=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
 fi

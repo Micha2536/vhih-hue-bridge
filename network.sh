@@ -24,9 +24,11 @@ valid_lan() {
 macvlan_settings() {
   local addr=$1 parent=$2 gateway=$3 subnet='' route network
   if ! command -v ip >/dev/null; then
-    confirm_change "Für die LAN-Erkennung wird iproute2 installiert."
-    as_root apt-get update
-    apt_add iproute2
+    {
+      confirm_change "Für die LAN-Erkennung wird iproute2 installiert."
+      as_root apt-get update
+      apt_add iproute2
+    } >&2
   fi
   if [[ -z $parent ]]; then
     parent=$(ip -4 route show default | awk '/^default via / {print $5;exit}')

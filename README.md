@@ -24,7 +24,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.2).
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.3).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -36,7 +36,25 @@ Die Datei entpackt das Projekt nach `~/vhih-hue-bridge` und ruft dort `install.s
 
 ### Macvlan
 
-Mit Macvlan erhält die virtuelle Bridge eine eigene feste IPv4-Adresse im LAN. Verwende einen per Ethernet verbundenen Linux-Rechner mit regulärer Docker Engine (kein Rootless-Modus). Switch und Netzwerkadapter müssen mehrere MAC-Adressen zulassen. Der Pi selbst kann die Container-IP standardmäßig nicht direkt erreichen. Öffne das Panel von einem anderen Gerät im LAN. [Docker-Dokumentation](https://docs.docker.com/engine/network/drivers/macvlan/)
+Mit Macvlan erhält die virtuelle Bridge eine eigene IPv4-Adresse im LAN. Verwende einen per Ethernet verbundenen Linux-Rechner mit regulärer Docker Engine (kein Rootless-Modus). Switch und Netzwerkadapter müssen mehrere MAC-Adressen zulassen. Der Pi selbst kann die Container-IP standardmäßig nicht direkt erreichen. Öffne das Panel von einem anderen Gerät im LAN. [Docker-Dokumentation](https://docs.docker.com/engine/network/drivers/macvlan/)
+
+#### Automatische IP mit fester MAC-Adresse (ab Beta 3)
+
+```bash
+bash install.sh --macvlan
+```
+
+Für die Einzeldatei verwende bei einer Neuinstallation `bash ~/vhih-install.sh --macvlan`. Der Installer erkennt die LAN-Schnittstelle über die Standardroute. Bei mehreren Schnittstellen kannst du beispielsweise `bash install.sh --macvlan auto eth0` verwenden.
+
+1. Der Router vergibt per DHCP eine IP. Der Installer zeigt die Panel-Adresse und die MAC-Adresse des Containers an.
+2. **Reserviere diese IP einmal im Router für die angezeigte MAC-Adresse** (Gerätename `vhih-hue`). Ohne Reservierung kann sich die IP ändern. Die Reservierung gilt für den Container, der Pi hat eine andere MAC-Adresse.
+3. Öffne das Panel von einem anderen Gerät im LAN. Verwende die reservierte IP auch für „homee in homee“.
+
+Die einmal erzeugte MAC-Adresse steht in `data/lan.mac` und in `.env`. Bewahre beides beim Aktualisieren auf. Starte keine Kopien mit derselben MAC gleichzeitig. DHCP läuft dauerhaft in einem kleinen Hilfscontainer, der den Netzwerkzugang mit der Bridge teilt und keinen Zugriff auf die Bridge-Daten hat. Die IP wird bei jeder Lease-Erneuerung vom Router bestätigt. Benötigt werden eine aktuelle Docker Engine und [Compose ab 2.33.1](https://docs.docker.com/reference/compose-file/networks/#enable_ipv4).
+
+Falls der Router keine Adresse liefert, prüfe `docker compose logs dhcp`, die LAN-Schnittstelle und die DHCP-Einstellungen. Nach einer Korrektur startet `bash install.sh` mit der gespeicherten Auswahl. Die aktuelle IP zeigt `docker compose exec dhcp ip -4 addr show dev eth0`.
+
+#### Alternative mit manuell festgelegter IP
 
 Wähle im selben Subnetz wie Pi, Hue und homee eine **freie Adresse außerhalb des DHCP-Bereichs**. Ersetze die Beispiel-IP. Der Installer prüft lokale Adressen, Gateway, Subnetz und den Nachbar-Cache. Auch ein ausgeschaltetes Gerät könnte die Adresse bereits verwenden.
 
@@ -58,6 +76,10 @@ Alternativ bei einer Neuinstallation mit der Einzeldatei ab Beta 2 gilt `bash ~/
 * Fehlen tar, gzip oder Docker, fragt der Installer vor der Installation. Für eine neue Engine verwendet er die signierte Paketquelle von Docker. Fehlende Compose- und Buildx-Erweiterungen prüft er einzeln. Bei kollidierenden Systempaketen erfolgt keine automatische Entfernung. Es gibt keine automatische Aufnahme in die Docker-Gruppe. Bei Bedarf verwendet das Skript sudo für Docker.
 * Lokale Hue Bridge mit v2-API und eine homee-Zentrale mit „homee in homee“. Benötigte Ports auf der gewählten IP sind TCP 8080 (Panel), TCP 7681 (homee) und UDP 15263 (Discovery). Pro Host nur eine Instanz. Keine Portweiterleitung ins Internet einrichten.
 * [Docker für Debian](https://docs.docker.com/engine/install/debian/) · [Docker für Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Raspberry Pi OS](https://docs.docker.com/engine/install/raspberry-pi-os/)
+
+### Prüfung der homee-Ports
+
+Im Host-Modus prüft der Installer vor der Erstinstallation und beim Wechsel von Macvlan die TCP-Ports des Panels und der homee-Verbindung sowie UDP 15263. Bei einem Konflikt bleibt die laufende Macvlan-Installation erhalten. Beim Containerstart und vor dem Start der Bridge prüft der Dienst TCP 7681 und UDP 15263 im eigenen Netzwerk. Bei Macvlan kann der Pi dieselben Portnummern auf seiner eigenen IP verwenden.
 
 ## Erster Start
 

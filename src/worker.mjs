@@ -1,5 +1,6 @@
 // Über IPC vom Panel verwalteter Bridge-Prozess.
 import fs from 'fs';
+import {checkHomeePorts} from './ports.mjs';
 
 import HomeeAPI from './homeeAPI.mjs';
 import {identity,loadBase,reconcile} from './bridge22/bestand.mjs';
@@ -38,6 +39,7 @@ async function start(base) {
   const model=reconcile(base,data);
   for (const warning of model.warnings) log(warning);
   const nodes=model.entries.map(e=>e.node);
+  await checkHomeePorts();
   const api=new HomeeAPI(identity,credentials);
   let source='event';
   const runtime=connect(model,(value,origin)=>{
