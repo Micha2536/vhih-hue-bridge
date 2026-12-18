@@ -1,12 +1,46 @@
 # vHiH Hue Bridge
 
-Eine virtuelle homee-Bridge und das Hue-Panel in einem Docker-Container. Das Projekt verbindet eine lokale Philips Hue Bridge mit „homee in homee“. Das Panel bietet Kopplung, Einstellungen, Gerätesuche, Live-Log, Diagnose und einen Download der Gerätezuordnungen.
+Verbinde deine Philips Hue Bridge über „homee in homee“ mit deiner homee-Zentrale.
 
-**Beta für Neuinstallationen.** Beim ersten Start erzeugt die virtuelle Bridge eine eigene Kennung und neue Zugangsdaten. Füge sie anschließend in der homee-App über „homee in homee“ hinzu. Der Installer übernimmt keine bestehenden Kopplungen.
+## Schnellstart
 
-[Installation](#auf-dem-raspberry-pi-installieren) · [Eigene IP](#macvlan) · [Anmeldung](#erster-start) · [Screenshots](#einblick-ins-panel)
+Für eine **Neuinstallation mit [Beta 5](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.5)** empfehlen wir Raspberry Pi OS Lite (64 Bit) und ein LAN-Kabel. Pi, Hue Bridge und homee müssen im selben Heimnetz sein.
+
+**1. Auf dem Pi installieren**
+
+Kopiere den gesamten Block als normaler Benutzer ins Terminal. Fehlt Docker, fragt der Installer vor der Installation nach.
+
+```bash
+cd ~ &&
+wget -O vhih-install.sh https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.5/vhih-install.sh &&
+bash vhih-install.sh
+```
+
+**2. Zugangsdaten anzeigen**
+
+Nach erfolgreicher Installation zeigt der Installer die Adresse des Panels an. Mit diesem Befehl siehst du die beiden Passwörter. Halte sie geheim.
+
+```bash
+cat ~/vhih-hue-bridge/data/access.json
+```
+
+**3. Hue koppeln**
+
+Öffne die angezeigte Panel-Adresse auf dem Handy oder PC. Melde dich mit `admin` und dem Passwort aus dem Feld `admin` an. Speichere die IP deiner **physischen Hue Bridge**. Drücke die runde Taste auf der Hue Bridge und wähle im Panel **Koppeln**, danach **Starten**.
+
+**4. In homee hinzufügen**
+
+Sobald das Panel die Geräte anzeigt, wähle in der homee-App **„homee in homee“**. Verwende die Kennung `HUEBRIDGE` oder die **IP aus der Panel-Adresse** (ohne Port). Melde dich mit `homee` und dem Passwort aus dem Feld `homee` an.
+
+**Schaltprobe** · Schalte eine Lampe in homee ein und in der Hue-App wieder aus. Zeigt homee danach „Aus“, funktioniert auch die Rückmeldung.
+
+---
+
+[Installation und ZIP](#auf-dem-raspberry-pi-installieren) · [Eigene IP](#macvlan) · [Voraussetzungen](#voraussetzungen) · [Anmeldung](#erster-start) · [Sicherung](#betrieb-und-sicherung) · [Screenshots](#einblick-ins-panel)
 
 ## Auf dem Raspberry Pi installieren
+
+**Schnellstart abgeschlossen?** Dann kannst du die folgenden Installationsvarianten überspringen. Bei einer Neuinstallation erzeugt die virtuelle Bridge eine eigene Kennung und neue Zugangsdaten. Bestehende homee-Kopplungen werden nicht übernommen.
 
 Der Installer prüft beim ersten Start **TCP 7681 und UDP 15263**. Sind beide frei, nutzt die Bridge die IP des Pi. Ist mindestens einer belegt, erhält sie automatisch über [Macvlan und DHCP](#macvlan) eine eigene IP. Reserviere diese IP einmal im Router für die angezeigte MAC-Adresse. Eine gespeicherte Macvlan-Konfiguration bleibt bei Updates und Neustarts erhalten.
 
