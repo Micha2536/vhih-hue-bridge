@@ -33,6 +33,18 @@ macvlan_settings() {
   fi
   [[ $parent =~ ^[a-zA-Z0-9_.-]+$ && $parent != lo && -e /sys/class/net/$parent ]] || fail "LAN-Schnittstelle fehlt. Mit --macvlan IP eth0 angeben."
   [[ ! -d /sys/class/net/$parent/wireless && ! -e /sys/class/net/$parent/phy80211 ]] || fail "Für Macvlan bitte Ethernet statt WLAN verwenden."
+  if [[ $addr == auto ]]; then
+    [[ -z $gateway ]] || fail "Das Gateway wird über DHCP vergeben."
+    local mac
+    if [[ ! -e data/lan.mac ]]; then
+      printf '02%s\n' "$(od -An -N5 -tx1 /dev/urandom | awk '{for(i=1;i<=NF;i++) printf ":%s",$i}')" > data/lan.mac
+    fi
+    mac=$(cat data/lan.mac)
+    [[ $mac =~ ^02(:[0-9a-f]{2}){5}$ ]] || fail "Ungültige Adresse in data/lan.mac"
+    printf 'COMPOSE_FILE=compose.dhcp.yaml\nVHIH_PARENT=%s\nVHIH_MAC=%s\n' "$parent" "$mac"
+    echo "Macvlan mit DHCP auf $parent ($mac)" >&2
+    return
+  fi
   if [[ -z $gateway ]]; then
     gateway=$(ip -4 route show default dev "$parent" | awk '/^default via / {print $3;exit}')
   fi

@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-git archive --format=tar.gz HEAD Dockerfile .dockerignore .gitignore compose.yaml compose.base.yaml compose.macvlan.yaml network.sh package.json package-lock.json src web install.sh dependencies.sh NOTICE LICENSE README.md > "$tmp/code.tgz"
+git archive --format=tar.gz HEAD Dockerfile .dockerignore .gitignore compose.yaml compose.base.yaml compose.macvlan.yaml compose.dhcp.yaml dhcp/Dockerfile dhcp/lease.sh dhcp/.dockerignore network.sh package.json package-lock.json src web install.sh dependencies.sh NOTICE LICENSE README.md > "$tmp/code.tgz"
 hash=$(shasum -a 256 "$tmp/code.tgz" | awk '{print $1}')
 cat > "$tmp/setup" <<'HEADER'
 #!/usr/bin/env bash

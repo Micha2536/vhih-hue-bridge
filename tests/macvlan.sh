@@ -19,6 +19,27 @@ sudo ip netns exec vhihpeer curl --noproxy '*' -fsS --max-time 8 http://192.0.2.
 docker compose down
 bash install.sh
 sudo ip netns exec vhihpeer curl --noproxy '*' -fsS --max-time 8 http://192.0.2.3:8090/health
+if ! command -v dnsmasq >/dev/null; then
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends dnsmasq-base
+fi
+sudo ip -n vhihpeer link set lo up
+sudo ip netns exec vhihpeer dnsmasq --conf-file=/dev/null --port=0 --interface=peer0 --bind-interfaces \
+  --dhcp-range=192.0.2.40,192.0.2.40,255.255.255.0,2m --dhcp-leasefile=/tmp/vhih-test.leases \
+  --pid-file=/run/vhih-dnsmasq.pid --dhcp-authoritative --no-ping
+trap 'sudo kill "$(sudo cat /run/vhih-dnsmasq.pid)"; sudo ip netns del vhihpeer' EXIT
+trap 'docker compose logs dhcp || true' ERR
+bash install.sh --macvlan auto vhihlan | tee "$RUNNER_TEMP/auto.log"
+grep -q '192.0.2.40:8090' "$RUNNER_TEMP/auto.log"
+check_dhcp() {
+  test "$(docker compose exec -T dhcp cat /sys/class/net/eth0/address)" = "$(cat data/lan.mac)"
+  sudo ip netns exec vhihpeer curl --noproxy '*' -fsS --max-time 8 http://192.0.2.40:8090/health
+}
+check_dhcp
+docker compose down
+bash install.sh
+check_dhcp
+trap - ERR
 bash install.sh --host
 curl -fsS http://127.0.0.1:8090/health
 sha256sum -c "$RUNNER_TEMP/mac-check"

@@ -7,9 +7,9 @@ if [[ $(id -u) == 0 ]]; then echo "Bitte als normaler Benutzer mit Docker-Zugrif
 . ./dependencies.sh
 . ./network.sh
 case "${1:-}" in
-  --macvlan) (( $# >= 2 && $# <= 4 )) || fail "Aufruf: bash install.sh --macvlan IP [Interface [Gateway]]";;
+  --macvlan) (( $# <= 4 )) || fail "Aufruf: bash install.sh --macvlan [auto | IP [Interface [Gateway]]]";;
   --host|'') (( $# <= 1 )) || fail "Zu viele Argumente";;
-  *) fail "Aufruf: bash install.sh [--host | --macvlan IP [Interface [Gateway]]]";;
+  *) fail "Aufruf: bash install.sh [--host | --macvlan [auto | IP [Interface [Gateway]]]]";;
 esac
 if command -v systemctl >/dev/null && systemctl is-active --quiet hue-service.service; then
   echo "Es läuft schon hue-service.service. Auf einem separaten Testsystem installieren."
@@ -21,14 +21,16 @@ if [[ ! -e .env ]]; then
   [[ $port =~ ^[1-9][0-9]{3,4}$ ]] && ((port>=1024 && port<65536 && port!=7681)) || { echo "Ungültiger Panel-Port"; exit 1; }
   printf 'APP_UID=%s\nAPP_GID=%s\nPANEL_PORT=%s\n' "$(id -u)" "$(id -g)" "$port" > .env
 fi
-unset COMPOSE_FILE VHIH_IP VHIH_PARENT VHIH_SUBNET VHIH_GATEWAY
+mkdir -p data
+chmod 700 data
+unset VHIH_MAC COMPOSE_FILE VHIH_IP VHIH_PARENT VHIH_SUBNET VHIH_GATEWAY
 port=$(setting PANEL_PORT .env)
 candidate=$(mktemp .env.XXXXXX)
 trap 'rm -f "$candidate"' EXIT
 if (( $# )); then
-  sed -E '/^(COMPOSE_FILE|VHIH_(IP|PARENT|SUBNET|GATEWAY))=/d' .env > "$candidate"
+  sed -E '/^(COMPOSE_FILE|VHIH_(MAC|IP|PARENT|SUBNET|GATEWAY))=/d' .env > "$candidate"
   if [[ $1 == --macvlan ]]; then
-    macvlan_settings "$2" "${3:-}" "${4:-}" >> "$candidate"
+    macvlan_settings "${2:-auto}" "${3:-}" "${4:-}" >> "$candidate"
   fi
 else
   cp .env "$candidate"
@@ -38,9 +40,7 @@ file=$(setting COMPOSE_FILE "$candidate")
 file=${file:-compose.yaml}
 
 export PANEL_PORT="$port"
-mkdir -p data
-chmod 700 data
-if [[ -z $address && -z $("${DOCKER[@]}" compose ps -q bridge) ]] && command -v ss >/dev/null; then
+if [[ $file == compose.yaml && -z $("${DOCKER[@]}" compose ps -q bridge) ]] && command -v ss >/dev/null; then
   for p in "$port" 7681; do
     if [[ -n $(ss -H -ltn "sport = :$p") ]]; then echo "TCP-Port $p ist belegt."; exit 1; fi
   done
@@ -55,7 +55,10 @@ if ! cmp -s .env "$candidate"; then
   mv "$candidate" .env
 fi
 "${DOCKER[@]}" compose up -d --wait --wait-timeout 120
-if [[ -z $address ]]; then
+if [[ $file == compose.dhcp.yaml ]]; then
+  address=$("${DOCKER[@]}" compose exec -T dhcp ip -4 addr show dev eth0 | awk '/inet / {split($2,a,"/");print a[1];exit}')
+  [[ -n $address ]] || fail "Keine DHCP-Adresse erhalten. Bitte docker compose logs dhcp prüfen."
+elif [[ -z $address ]]; then
   address=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
 fi
 echo "Panel: http://${address:-localhost}:$port/"

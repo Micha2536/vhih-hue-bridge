@@ -16,3 +16,4 @@ NodeFile.js
 access.json*
 identity.json*
 config.json*
+lan.mac
