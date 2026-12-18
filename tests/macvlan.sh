@@ -62,6 +62,12 @@ for protocol in TCP UDP; do
   kill "$listener"
   wait "$listener" || true
 done
+docker compose down
+sed -i '/^COMPOSE_FILE=/d; /^VHIH_/d' .env
+VHIH_LAN_INTERFACE=vhihlan bash install.sh --test-ports
+check_dhcp
+source ./network.sh
+test -z "$(homee_conflict)"
 bash install.sh --host
 curl -fsS http://127.0.0.1:8090/health
 sha256sum -c "$RUNNER_TEMP/mac-check"

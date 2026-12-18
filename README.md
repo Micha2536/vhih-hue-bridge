@@ -90,6 +90,12 @@ Bei der automatischen Auswahl löst nur ein belegter homee-Port den Wechsel zu M
 
 Mit `--host` forderst du ausdrücklich den Host-Modus an. Sind Ports belegt, bricht dieser Wechsel ab und die laufende Macvlan-Installation bleibt erhalten. Der Installer stoppt keine fremden Dienste. Bei zwei Bridges mit derselben Kennung verwende die jeweilige IP in homee. Beim Containerstart und vor dem Start der Bridge prüft der Dienst beide homee-Ports im eigenen Netzwerk erneut.
 
+### Automatische Umschaltung auf einem freien Test-Pi erproben
+
+Für eine Neuinstallation auf einem per LAN angeschlossenen Pi verwende **anstelle** des normalen Installationsbefehls `bash vhih-install.sh --test-ports` (Einzeldatei) oder `bash install.sh --test-ports` (Projektordner). Python 3 belegt beide homee-Ports kurz auf 127.0.0.1, während die reguläre Portprüfung läuft. Die Testsockets schließen sich direkt nach der Erkennung. Sind die Ports schon belegt, verwende den normalen Installer.
+
+Das ist eine echte Installation. Die Bridge startet mit eigener DHCP-Adresse. Nach dem Test bleibt Macvlan gespeichert. Zum Wechsel zur Host-IP verwende im Projektordner `bash install.sh --host`. Für den Netzwerktest reicht es, das Panel aufzurufen. Eine Kopplung mit Hue oder homee ist dafür nicht nötig.
+
 ## Erster Start
 
 ```bash

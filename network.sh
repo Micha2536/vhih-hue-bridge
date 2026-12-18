@@ -65,3 +65,27 @@ macvlan_settings() {
   echo "Die IP muss frei und außerhalb des DHCP-Pools sein. Der Nachbar-Cache erkennt nicht alle belegten Adressen." >&2
   printf 'COMPOSE_FILE=compose.macvlan.yaml\nVHIH_IP=%s\nVHIH_PARENT=%s\nVHIH_SUBNET=%s\nVHIH_GATEWAY=%s\n' "$addr" "$parent" "$subnet" "$gateway"
 }
+
+homee_conflict() {
+  local tcp udp conflict=''
+  tcp=$(ss -H -ltn 'sport = :7681') || return 1
+  udp=$(ss -H -uan 'sport = :15263') || return 1
+  if [[ -n $tcp ]]; then conflict="TCP-Port 7681"; fi
+  if [[ -n $udp ]]; then conflict="${conflict:+$conflict und }UDP-Port 15263"; fi
+  printf '%s' "$conflict"
+}
+
+test_homee_conflict() {
+  # Keep both sockets open only for the regular ss check, even on failure.
+  python3 - <<'PY'
+import socket, subprocess, sys
+with socket.socket() as tcp, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+    try:
+        tcp.bind(('127.0.0.1', 7681))
+        tcp.listen(1)
+        udp.bind(('127.0.0.1', 15263))
+    except OSError as exc:
+        sys.exit(f"Testports bereits belegt oder nicht verfügbar ({exc}). Bitte ohne --test-ports starten.")
+    subprocess.run(['bash','-c','source ./network.sh; homee_conflict'],check=True)
+PY
+}

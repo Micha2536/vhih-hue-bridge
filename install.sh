@@ -8,8 +8,8 @@ if [[ $(id -u) == 0 ]]; then echo "Bitte als normaler Benutzer mit Docker-Zugrif
 . ./network.sh
 case "${1:-}" in
   --macvlan) (( $# <= 4 )) || fail "Aufruf: bash install.sh --macvlan [auto | IP [Interface [Gateway]]]";;
-  --host|'') (( $# <= 1 )) || fail "Zu viele Argumente";;
-  *) fail "Aufruf: bash install.sh [--host | --macvlan [auto | IP [Interface [Gateway]]]]";;
+  --test-ports|--host|'') (( $# <= 1 )) || fail "Zu viele Argumente";;
+  *) fail "Aufruf: bash install.sh [--test-ports | --host | --macvlan [auto | IP [Interface [Gateway]]]]";;
 esac
 check_host
 prepare_docker
@@ -25,6 +25,15 @@ unset VHIH_MAC COMPOSE_FILE VHIH_IP VHIH_PARENT VHIH_SUBNET VHIH_GATEWAY
 port=$(setting PANEL_PORT .env)
 candidate=$(mktemp .env.XXXXXX)
 trap 'rm -f "$candidate"' EXIT
+if [[ ${1:-} == --test-ports ]]; then
+  running=$("${DOCKER[@]}" compose ps -q bridge)
+  [[ -z $running && -z $(setting COMPOSE_FILE .env) ]] || fail "Porttest nur für eine neue Installation ohne laufende Bridge und ohne gespeichertes Macvlan."
+  if ! command -v python3 >/dev/null; then
+    confirm_change "Für den lokalen Porttest wird Python 3 installiert."
+    as_root apt-get update
+    apt_add python3
+  fi
+fi
 if (( $# )); then
   sed -E '/^(COMPOSE_FILE|VHIH_(MAC|IP|PARENT|SUBNET|GATEWAY))=/d' .env > "$candidate"
   if [[ $1 == --macvlan ]]; then
@@ -46,11 +55,13 @@ if [[ $file == compose.yaml ]]; then
       as_root apt-get update
       apt_add iproute2
     fi
-    tcp=$(ss -H -ltn 'sport = :7681')
-    udp=$(ss -H -uan 'sport = :15263')
-    conflict=''
-    if [[ -n $tcp ]]; then conflict="TCP-Port 7681"; fi
-    if [[ -n $udp ]]; then conflict="${conflict:+$conflict und }UDP-Port 15263"; fi
+    if [[ ${1:-} == --test-ports ]]; then
+      conflict=$(test_homee_conflict)
+      [[ $conflict == "TCP-Port 7681 und UDP-Port 15263" ]] || fail "Test fehlgeschlagen: ss erkennt die beiden lokalen Testports nicht."
+      echo "Porttest erfolgreich. Beide Testports wurden erkannt und wieder freigegeben."
+    else
+      conflict=$(homee_conflict)
+    fi
     if [[ -n $conflict ]]; then
       [[ ${1:-} != --host ]] || fail "$conflict auf dem Host belegt. Host-Modus nicht möglich."
       echo "$conflict auf dem Host belegt. Eigene LAN-IP per DHCP wird eingerichtet."
