@@ -4,9 +4,11 @@ Eine virtuelle homee-Bridge und das Hue-Panel in einem Docker-Container. Das Pro
 
 **Beta für Neuinstallationen.** Beim ersten Start erzeugt die virtuelle Bridge eine eigene Kennung und neue Zugangsdaten. Füge sie anschließend in der homee-App über „homee in homee“ hinzu. Der Installer übernimmt keine bestehenden Kopplungen.
 
-[Installation](#auf-dem-raspberry-pi-installieren) · [Anmeldung](#erster-start) · [Screenshots](#einblick-ins-panel)
+[Installation](#auf-dem-raspberry-pi-installieren) · [Eigene IP](#macvlan) · [Anmeldung](#erster-start) · [Screenshots](#einblick-ins-panel)
 
 ## Auf dem Raspberry Pi installieren
+
+Standardmäßig nutzt der Container die IP des Pi. Für eine eigene IP verwende direkt die [Macvlan-Variante](#macvlan).
 
 ### Aus dem Projektordner installieren
 
@@ -22,7 +24,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.1).
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.2).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -32,11 +34,29 @@ bash ~/vhih-install.sh
 
 Die Datei entpackt das Projekt nach `~/vhih-hue-bridge` und ruft dort `install.sh` auf. Ein vorhandener Ordner bleibt unangetastet. Falls die Installation nach dem Entpacken abbricht, kannst du sie mit `cd ~/vhih-hue-bridge && bash install.sh` fortsetzen.
 
+### Macvlan
+
+Mit Macvlan erhält die virtuelle Bridge eine eigene feste IPv4-Adresse im LAN. Verwende einen per Ethernet verbundenen Linux-Rechner mit regulärer Docker Engine (kein Rootless-Modus). Switch und Netzwerkadapter müssen mehrere MAC-Adressen zulassen. Der Pi selbst kann die Container-IP standardmäßig nicht direkt erreichen. Öffne das Panel von einem anderen Gerät im LAN. [Docker-Dokumentation](https://docs.docker.com/engine/network/drivers/macvlan/)
+
+Wähle im selben Subnetz wie Pi, Hue und homee eine **freie Adresse außerhalb des DHCP-Bereichs**. Ersetze die Beispiel-IP. Der Installer prüft lokale Adressen, Gateway, Subnetz und den Nachbar-Cache. Auch ein ausgeschaltetes Gerät könnte die Adresse bereits verwenden.
+
+Im aktuellen Projektordner funktioniert die Erstinstallation oder der Wechsel aus dem Host-Modus so.
+
+```bash
+bash install.sh --macvlan 192.168.1.220
+```
+
+Alternativ bei einer Neuinstallation mit der Einzeldatei ab Beta 2 gilt `bash ~/vhih-install.sh --macvlan 192.168.1.220`. Bei mehreren Netzwerkkarten kannst du Schnittstelle und Gateway vorgeben, etwa mit `bash install.sh --macvlan 192.168.1.220 eth0 192.168.1.1`.
+
+* Das Panel liegt im Beispiel auf `http://192.168.1.220:8080/`. Für „homee in homee“ gilt dieselbe IP. Im Panel trägst du weiterhin die Adresse der **physischen Hue Bridge** ein.
+* Bei einem Wechsel wird der Container kurz gestoppt. Sichere vorher `data/` und `.env`. Aktualisiere bei einer älteren Installation zuerst die Projektdateien im bestehenden Verzeichnis. Behalte `data/` und `.env` bei. Prüfe danach, ob homee die Bridge unter der neuen IP erreicht.
+* Die Auswahl bleibt in `.env` gespeichert. Weitere Aufrufe von `bash install.sh` und `docker compose up -d` übernehmen sie. Mit `bash install.sh --host` kehrst du zur IP des Pi zurück.
+
 ### Voraussetzungen
 
 * Linux mit Bash, Coreutils, Internetzugriff und einem normalen Benutzer. Zur Installation von Systempaketen werden sudo und APT benötigt. Der Installer unterstützt 64-Bit Raspberry Pi OS und Debian 12/13 sowie Ubuntu 22.04, 24.04 und 26.04, jeweils ARM64 oder AMD64. Andere Linux-Distributionen benötigen eine bereits funktionierende Docker Engine mit Compose v2 und Buildx.
 * Fehlen tar, gzip oder Docker, fragt der Installer vor der Installation. Für eine neue Engine verwendet er die signierte Paketquelle von Docker. Fehlende Compose- und Buildx-Erweiterungen prüft er einzeln. Bei kollidierenden Systempaketen erfolgt keine automatische Entfernung. Es gibt keine automatische Aufnahme in die Docker-Gruppe. Bei Bedarf verwendet das Skript sudo für Docker.
-* Lokale Hue Bridge mit v2-API und eine homee-Zentrale mit „homee in homee“. Freie Ports TCP 8080 (Panel), TCP 7681 (homee) und UDP 15263 (Discovery). Linux-Hostnetzwerk für die lokale Discovery. Pro Host nur eine Instanz. Keine Portweiterleitung ins Internet einrichten.
+* Lokale Hue Bridge mit v2-API und eine homee-Zentrale mit „homee in homee“. Benötigte Ports auf der gewählten IP sind TCP 8080 (Panel), TCP 7681 (homee) und UDP 15263 (Discovery). Pro Host nur eine Instanz. Keine Portweiterleitung ins Internet einrichten.
 * [Docker für Debian](https://docs.docker.com/engine/install/debian/) · [Docker für Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Raspberry Pi OS](https://docs.docker.com/engine/install/raspberry-pi-os/)
 
 ## Erster Start
@@ -55,9 +75,9 @@ Die Installation erzeugt zwei zufällige Passwörter. Dein persönliches homee-P
 
 Bei einem normalen Container-Neustart bleiben die Zugangsdaten und die Kennung im Verzeichnis `data/` erhalten.
 
-1. Im Browser die angezeigte Adresse des Pi aufrufen, z. B. `http://raspberrypi.local:8080/`. Mit Benutzer **admin** und dem Wert von **admin** anmelden.
+1. Im Browser die angezeigte Panel-Adresse aufrufen, z. B. `http://raspberrypi.local:8080/`. Mit Benutzer **admin** und dem Wert von **admin** anmelden.
 2. Die private IPv4-Adresse der Hue Bridge speichern. Die runde Link-Taste auf der Bridge drücken und im Panel **Koppeln** wählen. Das direkte Koppeln erfolgt über HTTPS. Der erste akzeptierte Zertifikat-Fingerabdruck wird lokal gespeichert. Bei einem Zertifikatswechsel ist eine erneute Kopplung nötig.
-3. **Starten** wählen. Sobald die Geräteliste geladen ist, in der homee-App über „homee in homee“ die virtuelle Bridge hinzufügen. Kennung **HUEBRIDGE** oder IP des Pi, Benutzer **homee** und das generierte Passwort aus dem Feld `homee` verwenden.
+3. **Starten** wählen. Sobald die Geräteliste geladen ist, in der homee-App über „homee in homee“ die virtuelle Bridge hinzufügen. Kennung **HUEBRIDGE** oder die IP der virtuellen Bridge, Benutzer **homee** und das generierte Passwort aus dem Feld `homee` verwenden.
 4. Eine einzelne Lampe und die Rückmeldung über die Hue-App prüfen. Im Live-Log lassen sich Richtung und Attribut-ID filtern. Eine angenommene Hue-Anfrage ist keine Bestätigung der tatsächlichen Schaltstellung.
 
 Der Panel-Login verwendet HTTP Basic über HTTP. Die homee-API nutzt HTTP und WebSocket. Nur im vertrauenswürdigen, zugriffsbeschränkten Heimnetz betreiben. Der Status „homee“ zeigt einen geöffneten WebSocket. Er kann die interne Zuordnung im physischen homee nicht prüfen.
