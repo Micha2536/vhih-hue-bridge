@@ -1,11 +1,14 @@
 // Adapted from Tobias Graf's homeejs. See NOTICE and LICENSE.
 import EventEmitter from 'node:events';
 import http from 'node:http';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {WebSocketServer,WebSocket} from 'ws';
 import {discover} from './discovery.mjs';
 import Settings from './settings.mjs';
 import {equal} from './storage.mjs';
+
+// The local web app posts a SHA-512 Basic login, then opens a v2 socket.
+const toolOrigin='http://homee-tool.de';
 
 export default class HomeeAPI extends EventEmitter {
   constructor(homeeID,{identity,creds}) {
@@ -14,25 +17,59 @@ export default class HomeeAPI extends EventEmitter {
     this.uid=identity.uid;
     this.AccessToken=identity.token;
     this.wss=new WebSocketServer({noServer:true,maxPayload:65536});
+    const tickets=new Map();
     this.server=http.createServer((req,res)=>{
-      if(req.method!=='POST'||req.url.split('?')[0]!=='/access_token'){
+      if(req.url.split('?')[0]!=='/access_token'){
         res.writeHead(404);res.end();return;
       }
+      const tool=req.headers.origin===toolOrigin;
+      res.setHeader('Vary','Origin');
+      res.setHeader('Cache-Control','no-store');
+      if(tool)res.setHeader('Access-Control-Allow-Origin',toolOrigin);
+      if(req.method==='OPTIONS'){
+        if(!tool||req.headers['access-control-request-method']!=='POST'){
+          res.writeHead(403);res.end();return;
+        }
+        res.setHeader('Access-Control-Allow-Methods','POST');
+        res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
+        if(req.headers['access-control-request-private-network']==='true')
+          res.setHeader('Access-Control-Allow-Private-Network','true');
+        this.emit('tool-login','Browser-Voranfrage erlaubt');
+        res.writeHead(204);res.end();return;
+      }
+      if(req.method!=='POST'){res.writeHead(405);res.end();return;}
       const auth=req.headers.authorization||'';
       const plain=auth.startsWith('Basic ')?Buffer.from(auth.slice(6),'base64').toString():'';
       const hash=createHash('sha512').update(creds.homee).digest('hex');
       if(!equal(plain,'homee:'+creds.homee) && !equal(plain,'homee:'+hash)){
+        if(tool)this.emit('tool-login','Anmeldung abgelehnt (401)');
         res.writeHead(401,{'WWW-Authenticate':'Basic realm="homee"'});res.end();return;
       }
-      res.writeHead(200,{'Content-Type':'application/x-www-form-urlencoded','Cache-Control':'no-store'});
-      res.end('access_token='+this.AccessToken+'&user_id=1&device_id=1&expires=31536000');
+      // A browser only needs a one-use ticket, never the paired homee's token.
+      let token=this.AccessToken;
+      if(tool){
+        this.emit('tool-login','Anmeldung erfolgreich');
+        token=randomBytes(32).toString('hex');
+        if(tickets.size>=32)tickets.delete(tickets.keys().next().value);
+        tickets.set(token,Date.now()+60000);
+      }
+      res.writeHead(200,{'Content-Type':'application/x-www-form-urlencoded'});
+      res.end('access_token='+token+'&user_id=1&device_id=1&expires='+(tool?60:31536000));
     });
     this.server.on('upgrade',(req,socket,head)=>{
       try {
         const url=new URL(req.url,'http://localhost');
-        if(url.pathname!=='/connection'||!equal(url.searchParams.get('access_token')||'',this.AccessToken))
-          return socket.destroy();
-        this.wss.handleUpgrade(req,socket,head,ws=>this.wss.emit('connection',ws,req));
+        const token=url.searchParams.get('access_token')||'';
+        const tool=req.headers.origin===toolOrigin;
+        if(url.pathname!=='/connection')return socket.destroy();
+        if(tool){
+          if(!(tickets.get(token)>Date.now()))return socket.destroy();
+          tickets.delete(token);
+        }else if(!equal(token,this.AccessToken))return socket.destroy();
+        this.wss.handleUpgrade(req,socket,head,ws=>{
+          ws.isHomeeTool=tool;
+          this.wss.emit('connection',ws,req);
+        });
       } catch { socket.destroy(); }
     });
     this.wss.on('connection',ws=>{
@@ -71,6 +108,7 @@ export default class HomeeAPI extends EventEmitter {
           if(node) ws.send(JSON.stringify({node}));
         }
       }
+      if(parsed.target==='plans')ws.send(JSON.stringify({plans:[]}));
       if ( parsed.target === 'all') {
         this.emit('GET:all', []);
         ws.send(JSON.stringify( {'all':
@@ -142,7 +180,7 @@ export default class HomeeAPI extends EventEmitter {
         }
       }
     }
-    if ( parsed.method === 'post' ) {
+    if ( parsed.method === 'post' && !ws.isHomeeTool ) {
       if ( parsed.target === 'nodes') {
         const protocol = parsed.parameters['protocol'];
         const check = parsed.parameters['compatibility_check'];

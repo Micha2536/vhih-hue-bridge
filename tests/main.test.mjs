@@ -8,8 +8,9 @@ import {once} from 'node:events';
 import {loadBase,reconcile,identity} from '../src/bridge22/bestand.mjs';
 import {connect} from '../src/bridge22/werte.mjs';
 import HomeeAPI from '../src/homeeAPI.mjs';
+import {createMonitor} from '../src/bridge22/monitor.mjs';
 import {WebSocket} from 'ws';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 
 const fixture=()=>({
   light:[{id:'sample-light',id_v1:'/lights/1',metadata:{name:'Demo'},on:{on:false},dimming:{brightness:40}}],
@@ -100,4 +101,55 @@ test('homee-Portprüfung erkennt TCP und UDP getrennt und gibt Ports wieder frei
   finally { udp.close(); }
   await checkHomeePorts();
   await checkHomeePorts();
+});
+
+test('homee-tool.de: Preflight, Login, v2 und Geräteliste', {timeout:6000},async t=>{
+  const token=randomBytes(32).toString('hex');
+  const app=new HomeeAPI(identity,{identity:{uid:'demo',token},creds:{homee:'demo-login'}});
+  app.setNodes([{id:101}]);
+  app.server.listen(0,'127.0.0.1');
+  await once(app.server,'listening');
+  t.after(()=>app.server.close());
+  const host='127.0.0.1:'+app.server.address().port;
+  const url='http://'+host+'/access_token',origin='http://homee-tool.de';
+  const monitor=createMonitor(),messages=[];
+  app.on('tool-login',message=>messages.push(message));
+  app.wss.on('connection',ws=>monitor.socket(ws));
+  const preflight=o=>fetch(url,{method:'OPTIONS',headers:{origin:o,
+    'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization',
+    'Access-Control-Request-Private-Network':'true'}});
+  const denied=await preflight(origin+'.example.org');
+  assert.equal(denied.status,403);
+  assert.equal(denied.headers.get('access-control-allow-origin'),null);
+  const allowed=await preflight(origin);
+  assert.equal(allowed.status,204);
+  assert.equal(allowed.headers.get('access-control-allow-origin'),origin);
+  assert.match(allowed.headers.get('access-control-allow-headers'),/Authorization/);
+  assert.equal(allowed.headers.get('access-control-allow-private-network'),'true');
+  const login=pass=>fetch(url,{method:'POST',headers:{origin,
+    'Content-Type':'application/x-www-form-urlencoded',
+    Authorization:'Basic '+Buffer.from('homee:'+createHash('sha512').update(pass).digest('hex')).toString('base64')},
+    body:'device_name=DevApp&device_hardware_id=HTML&device_os=5&device_type=4&device_app=0'});
+  const wrong=await login('wrong');
+  assert.equal(wrong.status,401);
+  assert.equal(wrong.headers.get('access-control-allow-origin'),origin);
+  const response=await login('demo-login');
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('access-control-allow-origin'),origin);
+  const ticket=new URLSearchParams(await response.text()).get('access_token');
+  assert.ok(ticket && ticket!==token);
+  const connectTool=()=>new WebSocket('ws://'+host+'/connection?access_token='+ticket,'v2',{origin});
+  const ws=connectTool();
+  t.after(()=>ws.terminate());
+  await once(ws,'open');
+  assert.equal(ws.protocol,'v2');
+  ws.send('get:all');
+  const {all}=JSON.parse((await once(ws,'message'))[0]);
+  assert.deepEqual(all.nodes,[{id:101}]);
+  assert.equal(all.settings.uid,'demo');
+  assert.deepEqual(messages,['Browser-Voranfrage erlaubt','Anmeldung abgelehnt (401)','Anmeldung erfolgreich']);
+  assert.equal(monitor.snapshot('status').clients,0);
+  assert.equal(monitor.snapshot('events').events[0].text,'homee-tool.de verbunden');
+  const replay=connectTool();
+  await assert.rejects(once(replay,'open'));
 });

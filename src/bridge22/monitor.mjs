@@ -39,6 +39,11 @@ export function createMonitor() {
     record('system','Bestand geladen · '+index.size+' Geräte · '+attrIndex.size+' Attribute');
   }
   function socket(ws) {
+    if(ws.isHomeeTool){
+      record('system','homee-tool.de verbunden');
+      ws.once('close',()=>record('system','homee-tool.de getrennt'));
+      return;
+    }
     sockets.add(ws);
     record('system','homee-WebSocket verbunden');
     ws.once('close',()=>{sockets.delete(ws);record('system','homee-WebSocket getrennt')});

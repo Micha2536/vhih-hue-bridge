@@ -4,7 +4,7 @@ Verbinde deine Philips Hue Bridge über „homee in homee“ mit deiner homee-Ze
 
 ## Schnellstart
 
-Für eine **Neuinstallation mit [Beta 5](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.5)** empfehlen wir Raspberry Pi OS Lite (64 Bit) und ein LAN-Kabel. Pi, Hue Bridge und homee müssen im selben Heimnetz sein.
+Für eine **Neuinstallation mit [Beta 6](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.6)** empfehlen wir Raspberry Pi OS Lite (64 Bit) und ein LAN-Kabel. Pi, Hue Bridge und homee müssen im selben Heimnetz sein.
 
 **1. Auf dem Pi installieren**
 
@@ -12,7 +12,7 @@ Kopiere den gesamten Block als normaler Benutzer ins Terminal. Fehlt Docker, fra
 
 ```bash
 cd ~ &&
-wget -O vhih-install.sh https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.5/vhih-install.sh &&
+wget -O vhih-install.sh https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.6/vhih-install.sh &&
 bash vhih-install.sh
 ```
 
@@ -58,7 +58,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.5).
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.6).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -152,6 +152,27 @@ Bei einem normalen Container-Neustart bleiben die Zugangsdaten und die Kennung i
 4. Eine einzelne Lampe und die Rückmeldung über die Hue-App prüfen. Im Live-Log lassen sich Richtung und Attribut-ID filtern. Eine angenommene Hue-Anfrage ist keine Bestätigung der tatsächlichen Schaltstellung.
 
 Der Panel-Login verwendet HTTP Basic über HTTP. Die homee-API nutzt HTTP und WebSocket. Nur im vertrauenswürdigen, zugriffsbeschränkten Heimnetz betreiben. Der Status „homee“ zeigt einen geöffneten WebSocket. Er kann die interne Zuordnung im physischen homee nicht prüfen.
+
+## Lokale Anmeldung mit homee-tool.de
+
+Ab Beta 6 unterstützt die virtuelle Bridge die Browser-Anmeldung für die lokale Geräteansicht. Die Hue Bridge muss gekoppelt sein und der Bridge-Dienst laufen. Warte, bis im Panel Geräte erscheinen. Dafür ist keine Kopplung mit einem physischen homee nötig.
+
+1. Öffne [homee-tool.de im lokalen Modus](http://homee-tool.de/) von einem anderen Gerät im LAN. Das Eingabefeld muss **homee IP** anzeigen. Der Proxy-Modus mit homee-ID funktioniert für die virtuelle Bridge nicht.
+2. Trage die IPv4-Adresse aus der Panel-Adresse ohne Protokoll und Port ein. Bei Macvlan ist das die eigene IP des Containers. Das Tool verwendet Port 7681.
+3. Verwende den Benutzernamen `homee` und das zugehörige Passwort aus `data/access.json`. Das Tool ist eine externe Webseite und die lokale Verbindung verwendet unverschlüsseltes HTTP. Verwende sie nur, wenn du dem Tool und dem Netzwerk vertraust. Gib dort weder dein persönliches homee-Passwort noch den Panel-Zugang ein.
+
+Im Panel unter **Live-Log** erscheinen die Voranfrage (falls der Browser sie sendet), das Anmeldeergebnis und die WebSocket-Verbindung. Wenn bei „kein Status“ gar kein Eintrag erscheint, prüfe die IP, den Dienst und die lokale Netzwerkberechtigung des Browsers. Bei 401 prüfe die Zugangsdaten. Die Tool-Verbindung zählt nicht als physischer homee. Funktionen wie System-Backup, Log-Benutzer und Homeegramme eines echten Brain Cube sind nicht verfügbar.
+
+### Update von Beta 5
+
+Für eine unveränderte Beta-5-Installation im Standardordner kannst du die geänderten Programmdateien ersetzen und den Container neu bauen. Sichere vorher `data/` und `.env`. Die Bridge ist beim Neustart kurz nicht erreichbar.
+
+```bash
+cd ~/vhih-hue-bridge &&
+wget -O update.tar.gz https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.6/vhih-update-beta5.tar.gz &&
+tar -xzf update.tar.gz &&
+bash install.sh
+```
 
 ## Betrieb und Sicherung
 

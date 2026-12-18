@@ -62,6 +62,7 @@ async function start(base) {
       monitor.record('error','Schaltbefehl fehlgeschlagen',undefined,Number(id));
     });
   });
+  api.on('tool-login',message=>monitor.record('system','homee-tool.de · '+message));
   api.wss.on('connection',ws=>{
     monitor.socket(ws);
     ws.on('error',err=>log('WebSocket',err.message));
