@@ -4,7 +4,7 @@ Verbinde deine Philips Hue Bridge über „homee in homee“ mit deiner homee-Ze
 
 ## Schnellstart
 
-Für eine **Neuinstallation mit [Beta 6](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.6)** empfehlen wir Raspberry Pi OS Lite (64 Bit) und ein LAN-Kabel. Pi, Hue Bridge und homee müssen im selben Heimnetz sein.
+Für eine **Neuinstallation mit [Beta 7](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.7)** empfehlen wir Raspberry Pi OS Lite (64 Bit) und ein LAN-Kabel. Pi, Hue Bridge und homee müssen im selben Heimnetz sein.
 
 **1. Auf dem Pi installieren**
 
@@ -12,7 +12,7 @@ Kopiere den gesamten Block als normaler Benutzer ins Terminal. Fehlt Docker, fra
 
 ```bash
 cd ~ &&
-wget -O vhih-install.sh https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.6/vhih-install.sh &&
+wget -O vhih-install.sh https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.7/vhih-install.sh &&
 bash vhih-install.sh
 ```
 
@@ -58,7 +58,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.6).
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.7).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -163,13 +163,15 @@ Ab Beta 6 unterstützt die virtuelle Bridge die Browser-Anmeldung für die lokal
 
 Im Panel unter **Live-Log** erscheinen die Voranfrage (falls der Browser sie sendet), das Anmeldeergebnis und die WebSocket-Verbindung. Wenn bei „kein Status“ gar kein Eintrag erscheint, prüfe die IP, den Dienst und die lokale Netzwerkberechtigung des Browsers. Bei 401 prüfe die Zugangsdaten. Die Tool-Verbindung zählt nicht als physischer homee. Funktionen wie System-Backup, Log-Benutzer und Homeegramme eines echten Brain Cube sind nicht verfügbar.
 
-### Update von Beta 5
+Beta 7 korrigiert die leere Geräteliste bei Batteriesensoren. Nur das Tool erhält die für seine Anzeige erforderlichen kodierten Prozentzeichen und den Systemeintrag für die korrekte Geräteanzahl. CPU-, Speicher- und Festplattenwerte eines Brain Cube sind hier nicht verfügbar und erscheinen als Strich. Die Gerätezuordnungen in homee bleiben unverändert.
 
-Für eine unveränderte Beta-5-Installation im Standardordner kannst du die geänderten Programmdateien ersetzen und den Container neu bauen. Sichere vorher `data/` und `.env`. Die Bridge ist beim Neustart kurz nicht erreichbar.
+### Update von Beta 5 oder Beta 6
+
+Für eine unveränderte Installation von Beta 5 oder Beta 6 im Standardordner kannst du die geänderten Programmdateien ersetzen und den Container neu bauen. Sichere vorher `data/` und `.env`. Die Bridge ist beim Neustart kurz nicht erreichbar.
 
 ```bash
 cd ~/vhih-hue-bridge &&
-wget -O update.tar.gz https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.6/vhih-update-beta5.tar.gz &&
+wget -O update.tar.gz https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.7/vhih-update-beta7.tar.gz &&
 tar -xzf update.tar.gz &&
 bash install.sh
 ```

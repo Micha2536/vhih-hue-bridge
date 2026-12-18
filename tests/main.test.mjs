@@ -106,7 +106,10 @@ test('homee-Portprüfung erkennt TCP und UDP getrennt und gibt Ports wieder frei
 test('homee-tool.de: Preflight, Login, v2 und Geräteliste', {timeout:6000},async t=>{
   const token=randomBytes(32).toString('hex');
   const app=new HomeeAPI(identity,{identity:{uid:'demo',token},creds:{homee:'demo-login'}});
-  app.setNodes([{id:101}]);
+  const battery={id:4091,node_id:409,type:8,unit:'%',current_value:72};
+  const sensor={id:409,name:'A Küche 50%',attributes:[battery]};
+  const lamp={id:101,name:'Spot',attributes:[{id:1012,type:2,unit:'%25'}]};
+  app.setNodes([sensor,lamp]);
   app.server.listen(0,'127.0.0.1');
   await once(app.server,'listening');
   t.after(()=>app.server.close());
@@ -145,7 +148,21 @@ test('homee-tool.de: Preflight, Login, v2 und Geräteliste', {timeout:6000},asyn
   assert.equal(ws.protocol,'v2');
   ws.send('get:all');
   const {all}=JSON.parse((await once(ws,'message'))[0]);
-  assert.deepEqual(all.nodes,[{id:101}]);
+  assert.deepEqual(all.nodes.map(n=>n.id),[-1,409,101]);
+  assert.deepEqual(all.nodes[0].attributes.map(a=>a.type),[311,312,313]);
+  assert.equal(decodeURIComponent(all.nodes[1].name),sensor.name);
+  for(const node of all.nodes.slice(1))assert.equal(decodeURIComponent(node.attributes[0].unit),'%');
+  ws.send('get:nodes');
+  assert.deepEqual(JSON.parse((await once(ws,'message'))[0]).nodes,all.nodes);
+  ws.send('get:nodes/409');
+  assert.deepEqual(JSON.parse((await once(ws,'message'))[0]).node,all.nodes[1]);
+  app.send(JSON.stringify({attribute:battery}));
+  assert.equal(JSON.parse((await once(ws,'message'))[0]).attribute.unit,'%25');
+  app.send(JSON.stringify({node:sensor}));
+  assert.deepEqual(JSON.parse((await once(ws,'message'))[0]).node,all.nodes[1]);
+  assert.equal(battery.unit,'%');
+  assert.equal(app.nodes.length,2);
+  assert.deepEqual(app.nodesFor({}),[sensor,lamp]);
   assert.equal(all.settings.uid,'demo');
   assert.deepEqual(messages,['Browser-Voranfrage erlaubt','Anmeldung abgelehnt (401)','Anmeldung erfolgreich']);
   assert.equal(monitor.snapshot('status').clients,0);

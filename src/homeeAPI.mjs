@@ -10,6 +10,30 @@ import {equal} from './storage.mjs';
 // The local web app posts a SHA-512 Basic login, then opens a v2 socket.
 const toolOrigin='http://homee-tool.de';
 
+// The tool subtracts system node -1 from the count and reads these three
+// attributes unconditionally. No Brain Cube telemetry exists on this bridge.
+const toolSystem={
+  id:-1,name:'vHiH%20Bridge',profile:0,protocol:0,state:1,
+  attributes:[311,312,313].map(type=>({
+    id:-type,node_id:-1,type,instance:0,editable:0,current_value:'–',unit:'%25',name:''
+  }))
+};
+
+function toolAttribute(a){
+  // Stored dimming units are already escaped, battery units are plain text.
+  return a.unit==='%' ? {...a,unit:'%25'} : a;
+}
+
+function toolNode(node){
+  return {...node,name:encodeURIComponent(node.name||''),attributes:node.attributes.map(toolAttribute)};
+}
+
+function toolEvent(data){
+  if(data.node)return {...data,node:toolNode(data.node)};
+  if(data.attribute)return {...data,attribute:toolAttribute(data.attribute)};
+  return data;
+}
+
 export default class HomeeAPI extends EventEmitter {
   constructor(homeeID,{identity,creds}) {
     super();
@@ -85,10 +109,20 @@ export default class HomeeAPI extends EventEmitter {
     this.server.listen(7681,'0.0.0.0',()=>discover(this.homeeID));
   }
   send(data) {
-    for(const ws of this.wss.clients) if(ws.readyState===WebSocket.OPEN) ws.send(data);
+    let toolData;
+    for(const ws of this.wss.clients){
+      if(ws.readyState!==WebSocket.OPEN)continue;
+      if(!ws.isHomeeTool){ws.send(data);continue;}
+      toolData??=JSON.stringify(toolEvent(JSON.parse(data)));
+      ws.send(toolData);
+    }
   }
   setNodes(nodes) {
     this.nodes = nodes;
+  }
+
+  nodesFor(ws){
+    return ws.isHomeeTool ? [toolSystem,...this.nodes.map(toolNode)] : this.nodes;
   }
 
   onWSMessage( message, ws) {
@@ -102,9 +136,9 @@ export default class HomeeAPI extends EventEmitter {
       if (iequals( parsed.target, 'nodes')) {
         if ( parsed.commands['nodes'] == 0 ) {
           this.emit('GET:nodes', []);
-          ws.send(JSON.stringify({'nodes': this.nodes}));
+          ws.send(JSON.stringify({'nodes': this.nodesFor(ws)}));
         } else {
-          const node=this.nodes.find(n=>n.id===Number(parsed.commands.nodes));
+          const node=this.nodesFor(ws).find(n=>n.id===Number(parsed.commands.nodes));
           if(node) ws.send(JSON.stringify({node}));
         }
       }
@@ -113,7 +147,7 @@ export default class HomeeAPI extends EventEmitter {
         this.emit('GET:all', []);
         ws.send(JSON.stringify( {'all':
         {
-          'nodes': this.nodes,
+          'nodes': this.nodesFor(ws),
           'users': [
             {
               'id': 1,
