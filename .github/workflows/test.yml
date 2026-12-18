@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
         with:
           platforms: arm
       - name: ARMv7 mit Node 22 bauen und Panel starten
@@ -18,7 +18,11 @@ jobs:
           DOCKER=(docker)
           export DOCKER_DEFAULT_PLATFORM=linux/arm/v7
           check_toolchain
-          check_images compose.dhcp.legacy.yaml eth0
+          # Hosted runners use different names for their default network device.
+          parent=$(ip -4 route show default | awk '{for (i=1;i<NF;i++) if ($i=="dev") {print $(i+1);exit}}')
+          [[ -n "$parent" ]] || fail "Keine IPv4-Standardroute auf dem Testsystem."
+          echo "Netzwerkschnittstelle des Testsystems: $parent"
+          check_images compose.dhcp.legacy.yaml "$parent"
           docker build --platform linux/arm/v7 -t vhih-armv7 .
           docker run -d --name arm-panel --platform linux/arm/v7 --network none --read-only --tmpfs /data:uid=1000,gid=1000,mode=0700 --cap-drop ALL vhih-armv7
           trap 'docker logs arm-panel' EXIT
