@@ -49,6 +49,12 @@ for protocol in TCP UDP; do
   if bash install.sh --host > "$RUNNER_TEMP/conflict" 2>&1; then exit 1; fi
   grep -q "$protocol-Port .*belegt" "$RUNNER_TEMP/conflict"
   check_dhcp
+  # Simulate a fresh host-mode install while exactly one homee port is busy.
+  docker compose down
+  sed -i '/^COMPOSE_FILE=/d; /^VHIH_/d' .env
+  VHIH_LAN_INTERFACE=vhihlan bash install.sh
+  check_dhcp
+  cmp data/lan.mac "$RUNNER_TEMP/lan.mac"
   kill "$listener"
   wait "$listener" || true
 done

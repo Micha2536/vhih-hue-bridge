@@ -8,7 +8,7 @@ Eine virtuelle homee-Bridge und das Hue-Panel in einem Docker-Container. Das Pro
 
 ## Auf dem Raspberry Pi installieren
 
-Standardmäßig nutzt der Container die IP des Pi. Für eine eigene IP verwende direkt die [Macvlan-Variante](#macvlan).
+Der Installer prüft beim ersten Start **TCP 7681 und UDP 15263**. Sind beide frei, nutzt die Bridge die IP des Pi. Ist mindestens einer belegt, erhält sie automatisch über [Macvlan und DHCP](#macvlan) eine eigene IP. Reserviere diese IP einmal im Router für die angezeigte MAC-Adresse. Eine gespeicherte Macvlan-Konfiguration bleibt bei Updates und Neustarts erhalten.
 
 ### Aus dem Projektordner installieren
 
@@ -79,7 +79,9 @@ Alternativ bei einer Neuinstallation mit der Einzeldatei ab Beta 2 gilt `bash ~/
 
 ### Prüfung der homee-Ports
 
-Im Host-Modus prüft der Installer vor der Erstinstallation und beim Wechsel von Macvlan die TCP-Ports des Panels und der homee-Verbindung sowie UDP 15263. Bei einem Konflikt bleibt die laufende Macvlan-Installation erhalten. Beim Containerstart und vor dem Start der Bridge prüft der Dienst TCP 7681 und UDP 15263 im eigenen Netzwerk. Bei Macvlan kann der Pi dieselben Portnummern auf seiner eigenen IP verwenden.
+Bei der automatischen Auswahl löst nur ein belegter homee-Port den Wechsel zu Macvlan aus. Ist allein der Panel-Port belegt, ändere `PANEL_PORT` in `.env` und wiederhole die Installation. Bei mehreren Netzwerkkarten kannst du die Schnittstelle für den automatischen Wechsel mit `VHIH_LAN_INTERFACE=eth0 bash install.sh` vorgeben.
+
+Mit `--host` forderst du ausdrücklich den Host-Modus an. Sind Ports belegt, bricht dieser Wechsel ab und die laufende Macvlan-Installation bleibt erhalten. Der Installer stoppt keine fremden Dienste. Bei zwei Bridges mit derselben Kennung verwende die jeweilige IP in homee. Beim Containerstart und vor dem Start der Bridge prüft der Dienst beide homee-Ports im eigenen Netzwerk erneut.
 
 ## Erster Start
 

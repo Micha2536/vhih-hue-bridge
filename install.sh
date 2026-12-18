@@ -11,10 +11,6 @@ case "${1:-}" in
   --host|'') (( $# <= 1 )) || fail "Zu viele Argumente";;
   *) fail "Aufruf: bash install.sh [--host | --macvlan [auto | IP [Interface [Gateway]]]]";;
 esac
-if command -v systemctl >/dev/null && systemctl is-active --quiet hue-service.service; then
-  echo "Es läuft schon hue-service.service. Auf einem separaten Testsystem installieren."
-  exit 1
-fi
 prepare_docker
 if [[ ! -e .env ]]; then
   port=${PANEL_PORT:-8080}
@@ -48,13 +44,24 @@ if [[ $file == compose.yaml ]]; then
       as_root apt-get update
       apt_add iproute2
     fi
-    for p in "$port" 7681; do
-      occupied=$(ss -H -ltn "sport = :$p")
-      [[ -z $occupied ]] || fail "TCP-Port $p ist auf dem Host belegt. Installation abgebrochen."
-    done
-    occupied=$(ss -H -uan 'sport = :15263')
-    [[ -z $occupied ]] || fail "UDP-Port 15263 ist auf dem Host belegt. Installation abgebrochen."
+    tcp=$(ss -H -ltn 'sport = :7681')
+    udp=$(ss -H -uan 'sport = :15263')
+    conflict=''
+    if [[ -n $tcp ]]; then conflict="TCP-Port 7681"; fi
+    if [[ -n $udp ]]; then conflict="${conflict:+$conflict und }UDP-Port 15263"; fi
+    if [[ -n $conflict ]]; then
+      [[ ${1:-} != --host ]] || fail "$conflict auf dem Host belegt. Host-Modus nicht möglich."
+      echo "$conflict auf dem Host belegt. Eigene LAN-IP per DHCP wird eingerichtet."
+      macvlan_settings auto "${VHIH_LAN_INTERFACE:-}" '' >> "$candidate"
+      file=$(setting COMPOSE_FILE "$candidate")
+    else
+      occupied=$(ss -H -ltn "sport = :$port")
+      [[ -z $occupied ]] || fail "Panel-Port $port belegt. Bitte PANEL_PORT in .env ändern."
+    fi
   fi
+fi
+if command -v systemctl >/dev/null && systemctl is-active --quiet hue-service.service; then
+  echo "Hinweis: hue-service.service läuft ebenfalls. Bei gleicher Kennung die gewünschte Bridge über ihre IP ansprechen."
 fi
 next=("${DOCKER[@]}" compose --env-file "$candidate" -f "$file")
 "${next[@]}" config -q
