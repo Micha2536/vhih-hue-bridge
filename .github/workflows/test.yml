@@ -33,6 +33,7 @@ jobs:
           bash install.sh
           sha256sum -c "$RUNNER_TEMP/checks"
           curl -fsS http://127.0.0.1:8090/health
+          bash tests/macvlan.sh
           docker compose down
       - name: Einzeldatei bauen und installieren
         run: |

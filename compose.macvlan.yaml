@@ -1,0 +1,18 @@
+name: vhih-hue-bridge
+services:
+  bridge:
+    extends:
+      file: compose.base.yaml
+      service: bridge
+    networks:
+      lan:
+        ipv4_address: "${VHIH_IP:?Container-IP fehlt}"
+networks:
+  lan:
+    driver: macvlan
+    driver_opts:
+      parent: "${VHIH_PARENT:?LAN-Schnittstelle fehlt}"
+    ipam:
+      config:
+        - subnet: "${VHIH_SUBNET:?Subnetz fehlt}"
+          gateway: "${VHIH_GATEWAY:?Gateway fehlt}"
