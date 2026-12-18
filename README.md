@@ -24,7 +24,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.3).
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.4).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -50,7 +50,7 @@ Für die Einzeldatei verwende bei einer Neuinstallation `bash ~/vhih-install.sh 
 2. **Reserviere diese IP einmal im Router für die angezeigte MAC-Adresse** (Gerätename `vhih-hue`). Ohne Reservierung kann sich die IP ändern. Die Reservierung gilt für den Container, der Pi hat eine andere MAC-Adresse.
 3. Öffne das Panel von einem anderen Gerät im LAN. Verwende die reservierte IP auch für „homee in homee“.
 
-Die einmal erzeugte MAC-Adresse steht in `data/lan.mac` und in `.env`. Bewahre beides beim Aktualisieren auf. Starte keine Kopien mit derselben MAC gleichzeitig. DHCP läuft dauerhaft in einem kleinen Hilfscontainer, der den Netzwerkzugang mit der Bridge teilt und keinen Zugriff auf die Bridge-Daten hat. Die IP wird bei jeder Lease-Erneuerung vom Router bestätigt. Benötigt werden eine aktuelle Docker Engine und [Compose ab 2.33.1](https://docs.docker.com/reference/compose-file/networks/#enable_ipv4).
+Die einmal erzeugte MAC-Adresse steht in `data/lan.mac` und in `.env`. Bewahre beides beim Aktualisieren auf. Starte keine Kopien mit derselben MAC gleichzeitig. DHCP läuft dauerhaft in einem kleinen Hilfscontainer, der den Netzwerkzugang mit der Bridge teilt und keinen Zugriff auf die Bridge-Daten hat. Die IP wird bei jeder Lease-Erneuerung vom Router bestätigt. Ab Beta 4 wählt der Installer automatisch den Kompatibilitätsmodus, falls die Docker Engine älter als 28 ist oder Compose die moderne Netzwerkkonfiguration ablehnt. So funktioniert die Einrichtung auch mit Compose 2.18.1. In diesem Modus entfernt der Hilfscontainer zuerst die vorläufige Docker-Adresse und setzt seine gespeicherte MAC, bevor er eine IP beim Router anfordert. Für die tatsächliche LAN-IP ist die Ausgabe des Installers maßgeblich. Hintergrund zu [Compose ab 2.33.1](https://docs.docker.com/reference/compose-file/networks/#enable_ipv4) und [Docker Engine 28](https://docs.docker.com/engine/release-notes/28/).
 
 Falls der Router keine Adresse liefert, prüfe `docker compose logs dhcp`, die LAN-Schnittstelle und die DHCP-Einstellungen. Nach einer Korrektur startet `bash install.sh` mit der gespeicherten Auswahl. Die aktuelle IP zeigt `docker compose exec dhcp ip -4 addr show dev eth0`.
 

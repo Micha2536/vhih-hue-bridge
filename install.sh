@@ -77,7 +77,12 @@ next=("${DOCKER[@]}" compose --env-file "$candidate" -f "$file")
 "${next[@]}" build
 if ! cmp -s .env "$candidate"; then
   # Release the previous parent network before changing IPAM or switching modes.
-  "${DOCKER[@]}" compose down
+  if [[ $(setting COMPOSE_FILE .env) == compose.dhcp.yaml && $file == compose.dhcp.legacy.yaml ]]; then
+    # Same services and network names. Old Compose cannot parse the previous file.
+    "${next[@]}" down
+  else
+    "${DOCKER[@]}" compose down
+  fi
   mv "$candidate" .env
 fi
 "${DOCKER[@]}" compose up -d --wait --wait-timeout 120
