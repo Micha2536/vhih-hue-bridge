@@ -11,6 +11,7 @@ case "${1:-}" in
   --host|'') (( $# <= 1 )) || fail "Zu viele Argumente";;
   *) fail "Aufruf: bash install.sh [--host | --macvlan [auto | IP [Interface [Gateway]]]]";;
 esac
+check_host
 prepare_docker
 check_toolchain
 if [[ ! -e .env ]]; then

@@ -148,3 +148,16 @@ check_images() {
       fail "DHCP-Basisimage $image auf $platform_id nicht lauffähig. Docker, Systemzeit und libseccomp2 prüfen."
   fi
 }
+
+# 32-bit time64 syscalls must be known to the host's seccomp library.
+# Newer version numbers alone do not guarantee this, so retain the runtime probe.
+check_host() {
+  local seccomp
+  if command -v dpkg >/dev/null && command -v dpkg-query >/dev/null &&
+     [[ $(dpkg --print-architecture) == armhf ]]; then
+    seccomp=$(dpkg-query -W -f='${Version}' libseccomp2:armhf 2>/dev/null || true)
+    if [[ -n $seccomp ]] && dpkg --compare-versions "$seccomp" lt 2.4.2; then
+      fail "ARM 32 Bit mit libseccomp2 $seccomp ist zu alt für die Zeitabfragen der Container. Mindestens 2.4.2 mit time64-Unterstützung erforderlich. Bitte ein aktuelles Raspberry Pi OS verwenden, möglichst 64 Bit. Docker und laufende Dienste bleiben unverändert."
+    fi
+  fi
+}

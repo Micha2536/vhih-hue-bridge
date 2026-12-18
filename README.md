@@ -80,6 +80,8 @@ Alternativ bei einer Neuinstallation mit der Einzeldatei ab Beta 2 gilt `bash ~/
 
 ### Vor dem Build
 
+Auf 32-Bit-Debian-Systemen (armhf) prüft der Installer zuerst die installierte Version von `libseccomp2`. Raspbian 10 mit Version 2.3.3 unterstützt die benötigten Zeitabfragen im Container nicht. Bei Versionen unter 2.4.2 bricht die Installation vor Docker-Änderungen ab. Auch neuere Pakete benötigen Unterstützung für die time64-Systemaufrufe. [Hintergrund zu ARM und time64](https://github.com/alpinelinux/docker-alpine/issues/134)
+
 Der Installer prüft die Docker-Plattform, die benötigten Compose-Funktionen, Buildx und die ausgewählte Netzwerkkonfiguration. Er führt Node.js und npm sowie bei DHCP die benötigten Alpine-Werkzeuge in kurzlebigen Containern ohne Netzwerkzugriff aus. Docker lädt fehlende Images vor dem Test. Bei einem Fehler bleiben laufende Container erhalten. Ein erfolgreicher Test garantiert weder den Zugriff auf die npm-Registry beim Build noch eine Antwort des DHCP-Servers.
 
 ### Prüfung der homee-Ports
