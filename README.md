@@ -24,7 +24,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.4).
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.5).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -73,9 +73,14 @@ Alternativ bei einer Neuinstallation mit der Einzeldatei ab Beta 2 gilt `bash ~/
 ### Voraussetzungen
 
 * Linux mit Bash, Coreutils, Internetzugriff und einem normalen Benutzer. Zur Installation von Systempaketen werden sudo und APT benötigt. Der Installer unterstützt 64-Bit Raspberry Pi OS und Debian 12/13 sowie Ubuntu 22.04, 24.04 und 26.04, jeweils ARM64 oder AMD64. Andere Linux-Distributionen benötigen eine bereits funktionierende Docker Engine mit Compose v2 und Buildx.
+* Ab Beta 5 verwendet Docker BuildKit auf ARMv7 (32 Bit) automatisch Node.js 22 auf Debian Bookworm und auf ARM64 und AMD64 Node.js 24. Für ARMv7 müssen Docker Engine, Compose und Buildx bereits installiert sein. Die automatische Installation von Docker-Paketen ist auf 64-Bit-Systeme beschränkt. ARMv7 wird unter Emulation getestet. Bei einer Neuinstallation empfehlen wir Raspberry Pi OS 64 Bit.
 * Fehlen tar, gzip oder Docker, fragt der Installer vor der Installation. Für eine neue Engine verwendet er die signierte Paketquelle von Docker. Fehlende Compose- und Buildx-Erweiterungen prüft er einzeln. Bei kollidierenden Systempaketen erfolgt keine automatische Entfernung. Es gibt keine automatische Aufnahme in die Docker-Gruppe. Bei Bedarf verwendet das Skript sudo für Docker.
 * Lokale Hue Bridge mit v2-API und eine homee-Zentrale mit „homee in homee“. Benötigte Ports auf der gewählten IP sind TCP 8080 (Panel), TCP 7681 (homee) und UDP 15263 (Discovery). Pro Host nur eine Instanz. Keine Portweiterleitung ins Internet einrichten.
 * [Docker für Debian](https://docs.docker.com/engine/install/debian/) · [Docker für Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Raspberry Pi OS](https://docs.docker.com/engine/install/raspberry-pi-os/)
+
+### Vor dem Build
+
+Der Installer prüft die Docker-Plattform, die benötigten Compose-Funktionen, Buildx und die ausgewählte Netzwerkkonfiguration. Er führt Node.js und npm sowie bei DHCP die benötigten Alpine-Werkzeuge in kurzlebigen Containern ohne Netzwerkzugriff aus. Docker lädt fehlende Images vor dem Test. Bei einem Fehler bleiben laufende Container erhalten. Ein erfolgreicher Test garantiert weder den Zugriff auf die npm-Registry beim Build noch eine Antwort des DHCP-Servers.
 
 ### Prüfung der homee-Ports
 

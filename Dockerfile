@@ -1,5 +1,5 @@
 # BuildKit selects only the runtime for the actual target platform.
-FROM node:22-alpine AS runtime-arm
+FROM node:22-bookworm-slim AS runtime-arm
 FROM node:24-alpine AS runtime-amd64
 FROM runtime-amd64 AS runtime-arm64
 FROM runtime-${TARGETARCH} AS bridge

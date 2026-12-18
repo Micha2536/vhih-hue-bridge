@@ -12,6 +12,7 @@ case "${1:-}" in
   *) fail "Aufruf: bash install.sh [--host | --macvlan [auto | IP [Interface [Gateway]]]]";;
 esac
 prepare_docker
+check_toolchain
 if [[ ! -e .env ]]; then
   port=${PANEL_PORT:-8080}
   [[ $port =~ ^[1-9][0-9]{3,4}$ ]] && ((port>=1024 && port<65536 && port!=7681)) || { echo "Ungültiger Panel-Port"; exit 1; }
@@ -74,6 +75,7 @@ if [[ $file == compose.dhcp.yaml ]]; then
 fi
 next=("${DOCKER[@]}" compose --env-file "$candidate" -f "$file")
 "${next[@]}" config -q
+check_images "$file" "$(setting VHIH_PARENT "$candidate")"
 "${next[@]}" build
 if ! cmp -s .env "$candidate"; then
   # Release the previous parent network before changing IPAM or switching modes.

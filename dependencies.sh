@@ -100,3 +100,51 @@ prepare_docker() {
   "${DOCKER[@]}" compose version
   "${DOCKER[@]}" buildx version
 }
+
+# Probe the actual Docker daemon and runtime, including native ARM binaries.
+check_toolchain() {
+  local help server
+  help=$("${DOCKER[@]}" compose up --help) || fail "Compose nicht ausführbar."
+  [[ $help == *--wait-timeout* ]] || fail "Compose benötigt up --wait-timeout. Bitte Compose aktualisieren (getestet ab 2.18.1)."
+  [[ ${DOCKER_BUILDKIT:-1} != 0 ]] || fail "BuildKit ist deaktiviert. Bitte DOCKER_BUILDKIT=0 entfernen."
+  "${DOCKER[@]}" buildx inspect >/dev/null || fail "Buildx findet keinen verwendbaren Builder."
+  server=$("${DOCKER[@]}" version --format '{{.Server.Os}}/{{.Server.Arch}}') || fail "Docker-Plattform nicht ermittelbar."
+  platform_id=${DOCKER_DEFAULT_PLATFORM:-$server}
+  case "$platform_id" in
+    linux/arm|linux/arm/v7|linux/armv7l) runtime=arm ;;
+    linux/amd64|linux/arm64|linux/arm64/v8) runtime=amd64 ;;
+    *) fail "Docker-Plattform $platform_id nicht unterstützt. Benötigt ARMv7, ARM64 oder AMD64.";;
+  esac
+  echo "Docker-Plattform $platform_id"
+}
+
+check_images() {
+  local mode=$1 parent=$2 image rc drivers
+  local probe=("${DOCKER[@]}" run --rm --network none --cap-drop ALL --ulimit core=0)
+  if [[ $mode != compose.yaml ]]; then
+    drivers=$("${DOCKER[@]}" info --format '{{json .Plugins.Network}} {{json .SecurityOptions}}')
+    [[ $drivers == *macvlan* && $drivers != *rootless* ]] || fail "Macvlan benötigt Docker mit Macvlan-Treiber ohne Rootless-Modus."
+    [[ -n $parent && -e /sys/class/net/$parent ]] || fail "LAN-Schnittstelle $parent fehlt."
+  fi
+  image=$(awk -v target="runtime-$runtime" '$1=="FROM" && $4==target {print $2;exit}' Dockerfile)
+  [[ $image == node:* ]] || fail "Node-Basisimage für $platform_id fehlt im Dockerfile."
+  echo "Prüfe $image mit Node.js und npm vor dem Build …"
+  if "${probe[@]}" "$image" sh -ec 'node -e "require(\"node:crypto\").randomBytes(8);process.hrtime();console.log(process.version,process.arch)" && npm --version'; then
+    :
+  else
+    rc=$?
+    echo "$image auf $platform_id nicht ausführbar (Exit $rc)." >&2
+    if [[ $rc == 125 ]]; then
+      echo "Image-Download, Plattform und Docker-Dienst prüfen." >&2
+    else
+      echo "Kernel: $(uname -r). Bitte Betriebssystem, Docker und libseccomp2 prüfen." >&2
+      if command -v dpkg-query >/dev/null; then dpkg-query -W libseccomp2 >&2 || true; fi
+    fi
+    fail "Abbruch vor dem Build. Laufende Container bleiben erhalten."
+  fi
+  if [[ $mode == compose.dhcp* ]]; then
+    image=$(awk '$1=="FROM" {print $2;exit}' dhcp/Dockerfile)
+    "${probe[@]}" "$image" sh -ec 'command -v udhcpc && command -v ip && test "$(date +%s)" -gt 0' ||
+      fail "DHCP-Basisimage $image auf $platform_id nicht lauffähig. Docker, Systemzeit und libseccomp2 prüfen."
+  fi
+}
