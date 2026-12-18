@@ -3,6 +3,25 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  armv7:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+      - name: ARMv7 mit Node 22 bauen und Panel starten
+        run: |
+          docker build --platform linux/arm/v7 -t vhih-armv7 .
+          docker run -d --name arm-panel --platform linux/arm/v7 --network none --read-only --tmpfs /data:uid=1000,gid=1000,mode=0700 --cap-drop ALL vhih-armv7
+          trap 'docker logs arm-panel' EXIT
+          docker exec arm-panel node -e "if(process.arch!=='arm'||!process.version.startsWith('v22.')) process.exit(1)"
+          for i in {1..15}; do
+            if docker exec arm-panel node -e "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"; then exit 0; fi
+            sleep 2
+          done
+          exit 1
   smoke:
     strategy:
       fail-fast: false
