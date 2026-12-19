@@ -7,8 +7,8 @@
 <title>Hue Bridge · Verwaltung</title>
 <link rel="stylesheet" href="panel.css">
 <script src="panel.js?v=2" defer></script>
-<link rel="stylesheet" href="monitor.css?v=2">
-<script src="monitor.js?v=2" defer></script>
+<link rel="stylesheet" href="monitor.css?v=3">
+<script src="monitor.js?v=3" defer></script>
 </head>
 <body>
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -59,12 +59,12 @@
 <section class="card section" id="events" hidden>
 <div class="toolrow"><div><h2>Live-Log</h2><p>Die letzten 300 Meldungen seit dem Dienststart</p></div>
 <div class="filters"><input type="search" id="logSearch" placeholder="Name, ID oder Meldung" aria-label="Log durchsuchen"><select id="logFilter" aria-label="Richtung">
-<option value="">Alle Meldungen</option><option value="out">homee → Hue</option><option value="in">Hue → homee</option><option value="ack">Hue bestätigt</option><option value="hue">Hue ohne Client</option><option value="system">System</option><option value="error">Fehler</option></select>
+<option value="">Alle Meldungen</option><option value="panel">Panel → Hue</option><option value="out">homee → Hue</option><option value="in">Hue → homee</option><option value="ack">Hue bestätigt</option><option value="hue">Hue ohne Client</option><option value="system">System</option><option value="error">Fehler</option></select>
 <button id="pause">Pausieren</button></div></div>
 <div id="logList"></div>
 </section>
 <section class="grid section" id="status" hidden>
-<div class="card"><h2>Diagnose</h2><p id="diagSummary">Warte auf die Bridge …</p><div id="issues"></div></div>
+<div class="card"><h2>Diagnose</h2><p id="diagSummary">Warte auf die Bridge …</p><div id="issues"></div><p><a id="portCheck" target="_blank" rel="noopener noreferrer">homee-Port 7681 testen ↗</a></p></div>
 <div class="card backup"><span class="tile"><svg class="i"><use href="#layers"/></svg></span><h2>Gerätekonfiguration sichern</h2>
 <p>Der Download enthält den letzten beim Start gespeicherten Bestand mit Geräte-IDs, Attributen und Hue-Zuordnungen. Zugangsdaten und homee-Backups sind nicht enthalten.</p>
 <button id="download" class="primary" disabled>JSON herunterladen</button><p id="downloadNote" role="status"></p></div>

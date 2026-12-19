@@ -40,14 +40,14 @@ async function stop(){
   const timeout=setTimeout(()=>proc.kill('SIGKILL'),4000);
   try{await exited}finally{clearTimeout(timeout)}
 }
-function snapshot(view){
+function workerRequest(view,command){
   if(!child?.connected||waiting.size>=32)return Promise.resolve(null);
   return new Promise(resolve=>{
     const id=++seq;
     const finish=data=>{clearTimeout(timer);waiting.delete(id);resolve(data)};
-    const timer=setTimeout(()=>finish(null),3000);
+    const timer=setTimeout(()=>finish(null),command?15000:3000);
     waiting.set(id,finish);
-    child.send({id,view},err=>{if(err)finish(null)});
+    child.send({id,view,command},err=>{if(err)finish(null)});
   });
 }
 function publicConfig(){
@@ -81,20 +81,29 @@ async function api(req,res){
     const view=url.searchParams.get('view');
     if(view==='backup' && fs.existsSync(stateFile))return json(read(stateFile));
     if(!['status','devices','events'].includes(view))return error('Ansicht fehlt',404);
-    const data=await snapshot(view);
+    const data=await workerRequest(view);
     if(data)return json(data);
     return error('Dienst nicht bereit',503);
   }
-  if(req.method!=='POST'||path!=='/api/config')return error('Unbekannter Pfad',404);
+  if(req.method!=='POST'||!['/api/config','/api/control'].includes(path))return error('Unbekannter Pfad',404);
   if(!req.headers['content-type']?.startsWith('application/json'))return error('JSON erwartet',415);
   if(busy)return error('Aktion läuft bereits',409);
+  let raw='';
+  req.setEncoding('utf8');
+  for await(const part of req){raw+=part;if(raw.length>4096)return error('Anfrage zu groß',413)}
+  let input;
+  try{input=JSON.parse(raw)}catch{return error('Ungültiges JSON')}
+  if(busy)return error('Aktion läuft bereits',409);
+  if(path==='/api/control'){
+    const {nodeId,rid,type,value}=input||{};
+    if(!Number.isSafeInteger(nodeId)||typeof rid!=='string'||!rid||![1,2,23,42].includes(type)||!Number.isInteger(value))
+      return error('Ungültiger Gerätebefehl');
+    const result=await workerRequest('control',{nodeId,rid,type,value});
+    if(!result)return error('Keine Antwort vom Bridge-Dienst.',503);
+    return result.ok?json({ok:true}):error(result.error,result.status);
+  }
   busy=true;
   try {
-    let raw='';
-    req.setEncoding('utf8');
-    for await(const part of req){raw+=part;if(raw.length>4096)return error('Anfrage zu groß',413)}
-    let input;
-    try{input=JSON.parse(raw)}catch{return error('Ungültiges JSON')}
     const {action,field,value,previous}=input||{};
     const next={...config};
     if(action==='save'){

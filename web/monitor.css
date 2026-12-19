@@ -8,3 +8,20 @@
 @media(max-width:850px){.stats>div{padding:0 13px}.stats strong{font-size:15px}.toolrow{align-items:flex-start;flex-direction:column}.filters{width:100%}.filters input{flex:1;min-width:145px}}
 @media(max-width:700px){.stats{grid-template-columns:1fr 1fr;padding:16px 3px;row-gap:16px;margin-top:14px}.stats>div:nth-child(3){border:0}.stats strong{font-size:14px}.stats small{font-size:12px}#views{gap:0;justify-content:space-between;margin-bottom:14px}#views button{font-size:clamp(11px,3vw,14px);padding:0;gap:3px;min-height:48px}#views span:not(:empty){font-size:10px;padding:2px 4px}.filters input{font-size:16px;width:100%;flex:auto}.filters select{flex:1;max-width:none}.event{display:grid;grid-template-columns:auto 1fr auto;gap:7px}.event div{grid-column:1/3;grid-row:2}.event span{grid-row:2;grid-column:3}.event b{justify-self:end;grid-column:2/4}.dev summary{gap:8px;display:grid;grid-template-columns:auto 1fr auto auto}.num{grid-row:1/3;padding:8px 4px;min-width:42px}.state{grid-area:2/2/3/4;font-size:12px}.value{min-width:0;font-size:13px}.dev summary:after{grid-column:4;grid-row:1/3;margin:0}.dev .label strong{font-size:14px}.detail{padding:12px}.attr{gap:6px}.attr small{font-size:11px}.section.card{padding:16px}}
 @media(max-width:370px){#views span{display:none}.stats>div{padding:0 8px}}
+
+.lamp-panel{padding:18px;margin:0 0 12px;border:1px solid #e5e2fb;background:#f8f8ff;border-radius:14px}
+.lamp-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:18px 30px}
+.lamp-controls label{display:grid;gap:8px;align-content:start;min-width:0}
+.lamp-controls span{font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+.lamp-controls b{color:#5543c8;font-size:13px;font-variant-numeric:tabular-nums}
+.lamp-controls input{margin:0;width:100%;height:28px;accent-color:var(--purple);cursor:pointer}
+.lamp-42 input{direction:rtl}
+.lamp-42 input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#ffbd63,#ffefcb,#99ccff);border-radius:20px}
+.lamp-42 input::-moz-range-track{background:linear-gradient(90deg,#ffbd63,#ffefcb,#99ccff);border-radius:20px;height:12px}
+.lamp-23 input{border:0;background:transparent;padding:0}
+.lamp-23 input::-webkit-color-swatch-wrapper{padding:0}
+.lamp-23 input::-webkit-color-swatch{border:1px solid #0001;border-radius:8px}
+.lamp-panel small{margin-top:10px;font-size:12px}
+.command-note:empty{display:none}.command-note{color:#087963}.command-note.failed{color:#b32847}
+.event .panel{color:#5543c8;background:#efedff}
+@media(max-width:700px){.lamp-panel{padding:12px}.lamp-controls{gap:12px}}

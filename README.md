@@ -2,9 +2,11 @@
 
 Verbinde deine Philips Hue Bridge über „homee in homee“ mit deiner homee-Zentrale.
 
+**Neu in Beta 8** · Schalte Lampen, Räume und Zonen im Panel und stelle Helligkeit, Farbe und Farbtemperatur ein. [Zur Lichtsteuerung](#licht-im-panel-steuern) · [Bestehende Installation aktualisieren](#update-auf-beta-8)
+
 ## Schnellstart
 
-Für eine **Neuinstallation mit [Beta 7](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.7)** empfehlen wir Raspberry Pi OS Lite (64 Bit) und ein LAN-Kabel. Pi, Hue Bridge und homee müssen im selben Heimnetz sein.
+Für eine **Neuinstallation mit [Beta 8](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.8)** empfehlen wir Raspberry Pi OS Lite (64 Bit) und ein LAN-Kabel. Pi, Hue Bridge und homee müssen im selben Heimnetz sein.
 
 **1. Auf dem Pi installieren**
 
@@ -12,7 +14,7 @@ Kopiere den gesamten Block als normaler Benutzer ins Terminal. Fehlt Docker, fra
 
 ```bash
 cd ~ &&
-wget -O vhih-install.sh https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.7/vhih-install.sh &&
+wget -O vhih-install.sh https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.8/vhih-install.sh &&
 bash vhih-install.sh
 ```
 
@@ -58,7 +60,7 @@ Die folgenden Beispiele gehen vom Projektordner `~/vhih-hue-bridge` aus. Wenn de
 
 ### Alternative für den Einzeldatei-Download
 
-Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.7).
+Diesen Schritt überspringst du, wenn du schon aus dem Projektordner installiert hast. Die eigenständige Datei `vhih-install.sh` findest du ausschließlich unter **Assets** im [GitHub-Release](https://github.com/Micha2536/vhih-hue-bridge/releases/tag/v0.1.0-beta.8).
 
 Kopiere die Datei ins Home-Verzeichnis des Pi und starte sie als normaler Benutzer.
 
@@ -153,6 +155,12 @@ Bei einem normalen Container-Neustart bleiben die Zugangsdaten und die Kennung i
 
 Der Panel-Login verwendet HTTP Basic über HTTP. Die homee-API nutzt HTTP und WebSocket. Nur im vertrauenswürdigen, zugriffsbeschränkten Heimnetz betreiben. Der Status „homee“ zeigt einen geöffneten WebSocket. Er kann die interne Zuordnung im physischen homee nicht prüfen.
 
+## Licht im Panel steuern
+
+Unter **Geräte** schaltest du erreichbare Lampen, Räume und Zonen direkt in der Liste. Klappe eine Zeile auf, um Helligkeit, Farbe und Farbtemperatur (CT) einzustellen. Das Panel zeigt nur Funktionen an, die Hue für die jeweilige Ressource meldet. Bei Gruppen kann die Bridge einen gemeinsamen Istwert offenlassen. Ein Strich bedeutet, dass kein aktueller Wert vorliegt.
+
+Dimmen, Farbe und CT schalten das Licht ein. Zum Ausschalten verwende den Schalter. Die Farbtemperatur wird in Kelvin angezeigt, warmes Licht liegt links. Ein Regler sendet beim Loslassen. Der Live-Log-Filter **Panel → Hue** zeigt angenommene Befehle. Die Statuswerte stammen aus den Rückmeldungen der Hue Bridge. Die Zuordnung zu homee bleibt erhalten.
+
 ## Lokale Anmeldung mit homee-tool.de
 
 Ab Beta 6 unterstützt die virtuelle Bridge die Browser-Anmeldung für die lokale Geräteansicht. Die Hue Bridge muss gekoppelt sein und der Bridge-Dienst laufen. Warte, bis im Panel Geräte erscheinen. Dafür ist keine Kopplung mit einem physischen homee nötig.
@@ -161,20 +169,28 @@ Ab Beta 6 unterstützt die virtuelle Bridge die Browser-Anmeldung für die lokal
 2. Trage die IPv4-Adresse aus der Panel-Adresse ohne Protokoll und Port ein. Bei Macvlan ist das die eigene IP des Containers. Das Tool verwendet Port 7681.
 3. Verwende den Benutzernamen `homee` und das zugehörige Passwort aus `data/access.json`. Das Tool ist eine externe Webseite und die lokale Verbindung verwendet unverschlüsseltes HTTP. Verwende sie nur, wenn du dem Tool und dem Netzwerk vertraust. Gib dort weder dein persönliches homee-Passwort noch den Panel-Zugang ein.
 
+Unter **Diagnose → homee-Port 7681 testen** öffnet sich die lokale Prüfseite. Sie bestätigt den direkten Zugriff auf die virtuelle Bridge. Die Anmeldung über die externe Website kann der Browser separat blockieren.
+
 Im Panel unter **Live-Log** erscheinen die Voranfrage (falls der Browser sie sendet), das Anmeldeergebnis und die WebSocket-Verbindung. Wenn bei „kein Status“ gar kein Eintrag erscheint, prüfe die IP, den Dienst und die lokale Netzwerkberechtigung des Browsers. Bei 401 prüfe die Zugangsdaten. Die Tool-Verbindung zählt nicht als physischer homee. Funktionen wie System-Backup, Log-Benutzer und Homeegramme eines echten Brain Cube sind nicht verfügbar.
 
 Beta 7 korrigiert die leere Geräteliste bei Batteriesensoren. Nur das Tool erhält die für seine Anzeige erforderlichen kodierten Prozentzeichen und den Systemeintrag für die korrekte Geräteanzahl. CPU-, Speicher- und Festplattenwerte eines Brain Cube sind hier nicht verfügbar und erscheinen als Strich. Die Gerätezuordnungen in homee bleiben unverändert.
 
-### Update von Beta 5 oder Beta 6
+## Update auf Beta 8
 
-Für eine unveränderte Installation von Beta 5 oder Beta 6 im Standardordner kannst du die geänderten Programmdateien ersetzen und den Container neu bauen. Sichere vorher `data/` und `.env`. Die Bridge ist beim Neustart kurz nicht erreichbar.
+Für Beta 5, 6 und 7 im Standardordner. Sichere vorher `data/` und `.env` privat. Das Update ersetzt die Programmdateien in `src/` und `web/`, die Paketdateien und die README. Eigene Änderungen an diesen Dateien vorher sichern. Der Container startet kurz neu. Geräte-IDs, Kopplung und gespeicherte Netzwerkeinstellungen bleiben erhalten.
 
 ```bash
 cd ~/vhih-hue-bridge &&
-wget -O update.tar.gz https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.7/vhih-update-beta7.tar.gz &&
-tar -xzf update.tar.gz &&
+base=https://github.com/Micha2536/vhih-hue-bridge/releases/download/v0.1.0-beta.8 &&
+file=vhih-update-beta8.tar.gz &&
+wget -O "$file" "$base/$file" &&
+wget -O "$file.sha256" "$base/$file.sha256" &&
+sha256sum -c "$file.sha256" &&
+tar -xzf "$file" &&
 bash install.sh
 ```
+
+Öffne anschließend das Panel unter der angezeigten Adresse und lade die Seite neu. Schalte unter **Geräte** eine Lampe und prüfe die Rückmeldung in homee. Bei einer bestehenden Kopplung kannst du den Hinweis auf die Link-Taste am Ende der Installation überspringen.
 
 ## Betrieb und Sicherung
 
@@ -215,7 +231,14 @@ Hier koppelst du die Hue Bridge, startest den Dienst und siehst, ob Hue und home
 
 Ein Klick auf die Leselampe zeigt ihre Attribute mit ID, Wertebereich und aktuellem Wert. Die IDs gehören zur virtuellen Bridge. Die homee-Zentrale vergibt eigene lokale IDs.
 
-![Geräteübersicht mit aufgeklappten Attributen für Schalten und Dimmen](docs/devices.png)
+![Geräteübersicht mit Schalter, Dimmer, Farbtemperatur und Farbauswahl](docs/devices.png)
+
+<details>
+<summary>Geräteansicht auf dem Smartphone</summary>
+
+<img src="docs/devices-mobile.png" alt="Lichtsteuerung auf dem Smartphone" width="354">
+
+</details>
 
 ### Live-Log
 

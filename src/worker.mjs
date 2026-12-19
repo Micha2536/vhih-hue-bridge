@@ -14,7 +14,14 @@ const {config}=credentials;
 const hue=client(config);
 const monitor=createMonitor();
 const log=(...args)=>console.log(new Date().toISOString(),'[Hue]',...args);
-process.on('message',({id,view})=>{
+let control;
+process.on('message',async ({id,view,command})=>{
+  if(view==='control'){
+    let data=null;
+    try{if(control)data=await control(command)}catch{monitor.record('error','Panel-Befehl fehlgeschlagen')}
+    if(process.connected)process.send({id,data});
+    return;
+  }
   if(['status','events','devices'].includes(view)) process.send({id,data:monitor.snapshot(view)});
 });
 process.once('disconnect',()=>process.exit(0));
@@ -55,6 +62,7 @@ async function start(base) {
   }
   store(model.entries);
   monitor.ready(model);
+  control=runtime.control;
   api.setNodes(nodes);
   api.on('PUT:attributes',(id,node,target)=>{
     runtime.command(id,node,target).catch(err=>{

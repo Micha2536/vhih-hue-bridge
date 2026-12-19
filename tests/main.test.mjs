@@ -74,6 +74,13 @@ test('Panel ohne Kopplung, Login, Zugriffsschutz und Neustart',{timeout:15000},a
   const cfg=await (await fetch(url+'/api/config',{headers})).json();
   assert.equal(cfg.paired,false);
   assert(!('key' in cfg));
+  const control=(auth,type=1)=>fetch(url+'/api/control',{method:'POST',headers:{'Content-Type':'application/json',...auth},
+    body:JSON.stringify({nodeId:101,rid:'sample-light',type,value:1})});
+  assert.equal((await control({})).status,401);
+  assert.equal((await control(headers)).status,403);
+  const protectedHeaders={...headers,'X-Hue-Panel':'1'};
+  assert.equal((await control(protectedHeaders,177)).status,400);
+  assert.equal((await control(protectedHeaders)).status,503);
   const save=(value,extra={})=>fetch(url+'/api/config',{method:'POST',headers:{...headers,'Content-Type':'application/json',...extra},body:JSON.stringify({action:'save',field:'ip',value,previous:''})});
   assert.equal((await save('192.168.1.5')).status,403);
   const panel={'X-Hue-Panel':'1'};
@@ -121,9 +128,12 @@ test('homee-tool.de: Preflight, Login, v2 und Geräteliste', {timeout:6000},asyn
   const preflight=o=>fetch(url,{method:'OPTIONS',headers:{origin:o,
     'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization',
     'Access-Control-Request-Private-Network':'true'}});
+  assert.match(await (await fetch('http://'+host+'/vhih-check')).text(),/Port 7681 erreichbar/);
+  assert.match(messages.pop(),/Porttest/);
   const denied=await preflight(origin+'.example.org');
   assert.equal(denied.status,403);
   assert.equal(denied.headers.get('access-control-allow-origin'),null);
+  assert.match(messages.pop(),/andere.*Herkunft/);
   const allowed=await preflight(origin);
   assert.equal(allowed.status,204);
   assert.equal(allowed.headers.get('access-control-allow-origin'),origin);
@@ -169,4 +179,54 @@ test('homee-tool.de: Preflight, Login, v2 und Geräteliste', {timeout:6000},asyn
   assert.equal(monitor.snapshot('events').events[0].text,'homee-tool.de verbunden');
   const replay=connectTool();
   await assert.rejects(once(replay,'open'));
+});
+
+test('Panel steuert nur gemeldete Funktionen und hält die homee-Zuordnung stabil',async()=>{
+  const data=fixture();
+  const lamp=Object.assign(data.light[0],{type:'light',color:{xy:{x:0.3,y:0.4}},
+    color_temperature:{mirek_valid:false,mirek:null,mirek_schema:{mirek_minimum:160,mirek_maximum:454}}});
+  data.room.push({id:'room',id_v1:'/groups/1',metadata:{name:'Demo'},services:[{rtype:'grouped_light',rid:'group'}]});
+  data.grouped_light.push({type:'grouped_light',id:'group',on:{on:true},dimming:{}});
+  const model=reconcile(loadBase(null),data), puts=[],monitor=createMonitor();
+  const rt=connect(model,()=>{},async(...args)=>puts.push(args),monitor.report);
+  rt.event(lamp,false,false);
+  rt.event(data.grouped_light[0],false,false);
+  monitor.ready(model);
+  const light=()=>monitor.snapshot('devices').devices.find(d=>d.id===101);
+  assert.equal(light().controls[42].value,null);
+  assert.equal(light().attrs.some(a=>a.type===42),false);
+  const before=JSON.stringify(model.entries);
+  const set=(type,value,extra={})=>rt.control({nodeId:101,rid:lamp.id,type,value,...extra});
+  for(const [type,v] of [[1,2],[2,0],[2,101],[23,0],[23,16777216],[42,455],[42,159],[42,300.4],[177,1]])
+    assert.equal((await set(type,v)).status,400);
+  assert.equal((await set(1,1,{rid:'button',nodeId:409})).status,409);
+  assert.equal((await set(1,1,{rid:'group'})).status,409);
+  assert.equal((await set(42,250,{rid:'group',nodeId:201})).status,400);
+  assert.equal(puts.length,0);
+  const first=set(1,1);
+  assert.equal((await set(1,0)).status,409);
+  assert.ok((await first).ok);
+  for(const [type,v] of [[2,65],[23,0xff0000],[42,250]])assert.ok((await set(type,v)).ok);
+  assert.equal(monitor.snapshot('events').events[0].type,42);
+  assert.equal(monitor.snapshot('events').events[0].direction,'panel');
+  assert.ok((await set(1,0,{rid:'group',nodeId:201})).ok);
+  assert.deepEqual(puts[0],['light',lamp.id,{on:{on:true}}]);
+  assert.equal(puts[1][2].dimming.brightness,65);
+  assert.ok(puts[2][2].color.xy.x>0.6);
+  assert.equal(puts[3][2].color_temperature.mirek,250);
+  assert.deepEqual(puts[4],['grouped_light','group',{on:{on:false}}]);
+  assert.equal(JSON.stringify(model.entries),before);
+  rt.event({id:lamp.id,type:'light',color_temperature:{mirek_valid:true,mirek:250}});
+  assert.equal(light().controls[42].value,250);
+  model.entries[0].node.state=2;
+  assert.equal(light().controls,undefined);
+  assert.equal((await set(1,1)).status,409);
+  model.entries[0].node.state=1;
+  const fail=connect(model,()=>{},async()=>{throw Error('private')},monitor.report);
+  fail.event(lamp,false,false);
+  for(let i=0;i<2;i++){
+    const result=await fail.control({nodeId:101,rid:lamp.id,type:1,value:1});
+    assert.equal(result.status,502);
+    assert.doesNotMatch(result.error,/private/);
+  }
 });

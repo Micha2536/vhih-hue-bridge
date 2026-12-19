@@ -1,6 +1,8 @@
 import {rgbtoxy,xytorgb} from './farbe.mjs';
 
 export function connect(model,send,write,log=console.log) {
+  // Panel capabilities live only in memory. Never extend paired homee nodes.
+  const controls=model.controls=new Map(), pending=new Set();
   const commands=new Map(), lights=new Map(), sensors=new Map(), nodes=new Map();
   for (const row of model.entries) {
     const {node,kind,rid,pins}=row;
@@ -30,6 +32,23 @@ export function connect(model,send,write,log=console.log) {
     if (type==='light'||type==='grouped_light') {
       const row=lights.get(msg.id);
       if (!row || (row.kind==='light')!==(type==='light')) return;
+      const c=controls.get(row.node.id)||{};
+      controls.set(row.node.id,c);
+      const group=type==='grouped_light';
+      if(typeof msg.on?.on==='boolean') c[1]={min:0,max:1,value:Number(msg.on.on)};
+      if(msg.dimming){
+        const min=Math.max(1,Math.ceil(msg.dimming.min_dim_level??c[2]?.min??1));
+        if(min<=100)c[2]={min,max:100,value:msg.dimming.brightness??c[2]?.value??null};
+      }
+      if(msg.color && (group||msg.color.xy||msg.color.gamut))
+        c[23]={min:1,max:0xffffff,value:xytorgb(msg.color.xy||{})??c[23]?.value??null};
+      const temp=msg.color_temperature;
+      if(temp){
+        const min=temp.mirek_schema?.mirek_minimum??c[42]?.min??(group?153:null);
+        const max=temp.mirek_schema?.mirek_maximum??c[42]?.max??(group?500:null);
+        if(Number.isInteger(min)&&Number.isInteger(max)&&min>0&&max>min)
+          c[42]={min,max,value:temp.mirek_valid===false?null:temp.mirek??null};
+      }
       const byType=t=>row.node.attributes.find(a=>a.type===t);
       if (msg.on && typeof msg.on.on==='boolean') update(byType(1),Number(msg.on.on),notify,direct);
       if (msg.dimming) update(byType(2),msg.dimming.brightness,notify,direct);
@@ -80,8 +99,16 @@ export function connect(model,send,write,log=console.log) {
     if (target==null || !String(target).trim() || !Number.isFinite(n) || n<a.minimum || n>a.maximum ||
       (a.step_value===1 && !Number.isInteger(n))) throw Error('Ungültiger Wert für '+id);
     if (row.kind==='relative_rotary') return update(a,n,true,true,'local');
+    const body=lightBody(a.type,n,a.instance);
+    const kind=row.kind==='light'?'light':'grouped_light';
+    log('homee → Hue',row.node.id,a.id,n);
+    await write(kind,row.rid,body);
+    log('Hue akzeptiert',a.id);
+    if (a.type===177) update(a,0,true,true,'local');
+  }
+  function lightBody(type,n,instance){
     let body;
-    switch(a.type) {
+    switch(type) {
       case 1: body={on:{on:n===1}}; break;
       case 2: body={on:{on:true},dimming:{brightness:n}}; break;
       case 42: body={on:{on:true},color_temperature:{mirek:n}}; break;
@@ -92,16 +119,31 @@ export function connect(model,send,write,log=console.log) {
         break;
       }
       case 177:
-        if (a.instance!==0) throw Error('Unbekannte Aktion '+id);
+        if (instance!==0) throw Error('Unbekannte Aktion');
         body={alert:{action:'breathe'}};
         break;
-      default: throw Error('Unbekannter Typ '+a.type);
+      default: throw Error('Unbekannter Typ '+type);
     }
-    const kind=row.kind==='light'?'light':'grouped_light';
-    log('homee → Hue',row.node.id,a.id,n);
-    await write(kind,row.rid,body);
-    log('Hue akzeptiert',a.id);
-    if (a.type===177) update(a,0,true,true,'local');
+    return body;
   }
-  return {event,command};
+
+  async function control({nodeId,rid,type,value}){
+    const row=lights.get(rid);
+    const range=controls.get(nodeId)?.[type];
+    if(!row||row.node.id!==nodeId||row.node.state===2||row.missing||!model.online.has(nodeId))
+      return {status:409,error:'Gerät ist nicht verfügbar. Bitte Liste aktualisieren.'};
+    if(![1,2,23,42].includes(type)||!range||!Number.isInteger(value)||value<range.min||value>range.max)
+      return {status:400,error:'Funktion oder Wert wird nicht unterstützt.'};
+    if(pending.has(nodeId))return {status:409,error:'Für dieses Gerät läuft bereits ein Befehl.'};
+    pending.add(nodeId);
+    try{
+      await write(row.kind==='light'?'light':'grouped_light',rid,lightBody(type,value));
+      log('Panel → Hue',nodeId,row.node.attributes.find(a=>a.type===type)?.id,value,type);
+      return {ok:true};
+    }catch{
+      log('Panel-Fehler',nodeId);
+      return {status:502,error:'Hue hat den Befehl nicht bestätigt.'};
+    }finally{pending.delete(nodeId)}
+  }
+  return {event,command,control};
 }

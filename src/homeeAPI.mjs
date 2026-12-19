@@ -43,6 +43,12 @@ export default class HomeeAPI extends EventEmitter {
     this.wss=new WebSocketServer({noServer:true,maxPayload:65536});
     const tickets=new Map();
     this.server=http.createServer((req,res)=>{
+      if(req.method==='GET' && req.url==='/vhih-check'){
+        this.emit('tool-login','Porttest erfolgreich (kein Login)');
+        res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});
+        res.end('VHiH Hue Bridge · Port 7681 erreichbar. Dies prüft nur den direkten Zugriff, keine Anmeldung.');
+        return;
+      }
       if(req.url.split('?')[0]!=='/access_token'){
         res.writeHead(404);res.end();return;
       }
@@ -50,6 +56,10 @@ export default class HomeeAPI extends EventEmitter {
       res.setHeader('Vary','Origin');
       res.setHeader('Cache-Control','no-store');
       if(tool)res.setHeader('Access-Control-Allow-Origin',toolOrigin);
+      if(!tool && req.headers.origin)
+        this.emit('tool-login',req.headers.origin==='https://homee-tool.de'?
+          'HTTPS erkannt. Für lokale Anmeldung http://homee-tool.de/ öffnen.':
+          'Browseranfrage mit anderer Herkunft. Lokale Tool-Adresse prüfen.');
       if(req.method==='OPTIONS'){
         if(!tool||req.headers['access-control-request-method']!=='POST'){
           res.writeHead(403);res.end();return;
@@ -87,7 +97,10 @@ export default class HomeeAPI extends EventEmitter {
         const tool=req.headers.origin===toolOrigin;
         if(url.pathname!=='/connection')return socket.destroy();
         if(tool){
-          if(!(tickets.get(token)>Date.now()))return socket.destroy();
+          if(!(tickets.get(token)>Date.now())){
+            this.emit('tool-login','WebSocket abgelehnt. Bitte erneut anmelden.');
+            return socket.destroy();
+          }
           tickets.delete(token);
         }else if(!equal(token,this.AccessToken))return socket.destroy();
         this.wss.handleUpgrade(req,socket,head,ws=>{

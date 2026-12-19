@@ -5,11 +5,11 @@ export function createMonitor() {
   const started=Date.now(), history=[], sockets=new Set();
   let model, lastHue=null, hue='waiting', issue='', changes=false, seq=0;
   let index=new Map(), attrIndex=new Map();
-  function record(direction,text,id,attr,value) {
+  function record(direction,text,id,attr,value,type) {
     const row=index.get(id);
     const a=attrIndex.get(attr);
     history.unshift({seq:++seq,time:Date.now(),direction,text,id,attr,value,
-      name:row && row.node.name,type:a && a.type,unit:a && a.unit});
+      name:row && row.node.name,type:type??a?.type,unit:a && a.unit});
     if (history.length>300) history.pop();
   }
   function read(){lastHue=Date.now()}
@@ -52,7 +52,9 @@ export function createMonitor() {
     if (!changes) record('system','Hue-Bestand geändert. Beim nächsten Start prüfen.');
     changes=true;
   }
-  function report(command,id,attr,value) {
+  function report(command,id,attr,value,type) {
+    if(command==='Panel → Hue') record('panel','Von Hue angenommen',id,attr,value,type);
+    if(command==='Panel-Fehler') record('error','Panel-Befehl fehlgeschlagen',id);
     if(command==='homee → Hue') record('out','Befehl',id,attr,value);
     if(command==='Hue akzeptiert'){
       const a=attrIndex.get(id);
@@ -80,6 +82,7 @@ export function createMonitor() {
       for(const a of node.attributes) if(a.current_value==null)
         problems.push('#'+a.id+' '+node.name+' · kein aktueller Wert');
       if(view==='devices') devices.push({id:node.id,name:node.name,profile:node.profile,kind,rid,pins,
+        controls:missing||node.state===2?undefined:model.controls?.get(node.id),
         status:missing?'missing':node.state===2?'offline':'present',
         attrs:node.attributes.map(a=>({id:a.id,name:a.name,type:a.type,unit:a.unit,instance:a.instance,
           value:a.current_value,target:a.target_value,editable:a.editable,min:a.minimum,max:a.maximum}))});
