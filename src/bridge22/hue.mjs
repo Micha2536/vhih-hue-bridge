@@ -11,6 +11,22 @@ export function client(config) {
   async function request(path, body) {
     const events=path==='/eventstream/clip/v2';
     const raw=await new Promise((resolve,reject)=>{
+      let timer,finished=false;
+      function stopWaiting(){
+        finished=true;
+        clearTimeout(timer);
+      }
+      // A long poll may remain silent indefinitely. Check reachability
+      // independently without discarding the outstanding event request.
+      async function probe(){
+        try{
+          await get('bridge');
+        }catch(error){
+          if(!finished)req.destroy(error);
+          return;
+        }
+        if(!finished)timer=setTimeout(probe,120000);
+      }
       const req=https.request('https://'+config.ip+path,{
         method:body?'PUT':'GET',agent,
         headers:{'hue-application-key':config.key,...(body?{'Content-Type':'application/json'}:{})}
@@ -24,6 +40,10 @@ export function client(config) {
           return;
         }
         res.setEncoding('utf8');
+        if(events)res.once('data',()=>{
+          stopWaiting();
+          req.setTimeout(12000);
+        });
         res.on('data',chunk=>{
           data+=chunk;
           if (data.length>8*1024*1024) res.destroy(Error('Antwort zu groß'));
@@ -31,7 +51,13 @@ export function client(config) {
         res.on('end',()=>resolve(data));
       });
       req.on('error',reject);
-      req.setTimeout(events?120000:12000,()=>req.destroy(Error('Timeout '+path)));
+      req.on('timeout',()=>req.destroy(Error('Timeout '+path)));
+      req.setTimeout(events?0:12000);
+      if(events){
+        req.setSocketKeepAlive(true,30000);
+        req.once('close',stopWaiting);
+        timer=setTimeout(probe,120000);
+      }
       req.end(body?JSON.stringify(body):undefined);
     });
     let parsed;
